@@ -3,7 +3,7 @@ import os
 import sys
 
 src_dir = "."
-dst_dir = sys.argv[1] if len(sys.argv) > 1 else "dist/ChamberlainMinstrel"
+dst_dir = sys.argv[1] if len(sys.argv) > 1 else "dist/HousingRoomAmbience"
 files = sys.argv[2:] if len(sys.argv) > 2 else []
 
 for f in files:

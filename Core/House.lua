@@ -1,0 +1,235 @@
+local _, HRA = ...
+
+-- Saved data, one entry per house keyed "<neighborhoodGUID>:<plotID>":
+--   { owner = "Name", mine = true, muted = true,
+--     default = { ambience = id, music = { id, ... }, ts = t },
+--     rooms = { ["Housing-2-3-8"] = { n = 1, ambience = id, music = { ... }, ts = t } } }
+-- mine marks a house whose sounds we set ourselves, muted a house the player
+-- hushed. ts is the owner's server time of the last change to that one entry,
+-- which is what lets copies sync in any order. An entry with no sounds left
+-- stays with its ts, or an older copy of it would come back from somebody else.
+
+HRA.house = nil -- key of the house you stand in, nil until the game says
+HRA.houseOwner = nil
+HRA.isOwner = false
+HRA.room = nil -- the game's GUID for the room you stand in
+
+-- There is no event for walking between rooms, so this polls. Only inside a
+-- house, and a tick that finds the same room does nothing but keep the sounds
+-- going.
+local TICK = 0.5
+local ticker
+local grouped = false
+
+function HRA.GetHouse(key)
+    return key and HousingRoomAmbienceDB.houses[key]
+end
+
+function HRA.MakeHouse(key)
+    local houses = HousingRoomAmbienceDB.houses
+    houses[key] = houses[key] or { rooms = {} }
+    return houses[key]
+end
+
+-- target is a room GUID or "H" for the house default.
+function HRA.GetEntry(h, target)
+    if target == "H" then
+        return h.default
+    end
+    return h.rooms[target]
+end
+
+function HRA.PutEntry(h, target, e)
+    if target == "H" then
+        h.default = e
+    else
+        h.rooms[target] = e
+    end
+end
+
+-- The game has no room names, so a room goes by the order it got its first
+-- sound in.
+function HRA.RoomName(e)
+    return string.format(HRA.L["ROOM_X"], e.n or 0)
+end
+
+-- Per kind, the room's own sound wins and the house defualt fills in. With
+-- Chamberlain loaded nothing plays, since both would want the one music slot
+-- and their ambience would play over each other.
+local function Resolve()
+    local h = HRA.GetHouse(HRA.house)
+    if HRA.quiet or not h or h.muted or HousingRoomAmbienceDB.settings.muteAll or HRA.IsBlocked(HRA.house) then
+        return
+    end
+    local room = HRA.room and h.rooms[HRA.room]
+    local default = h.default
+    local ambience = room and room.ambience or default and default.ambience
+    local music = room and room.music or default and default.music
+    return ambience, music
+end
+
+function HRA.Refresh()
+    HRA.SetSounds(Resolve())
+    HRA.RefreshRoomWindow()
+end
+
+function HRA.ToggleMuteAll()
+    local s = HousingRoomAmbienceDB.settings
+    s.muteAll = not s.muteAll
+    HRA.Refresh()
+end
+
+-- A blocked house is forgotten and stays out: nothing of it plays, gets
+-- stored or goes on to others. blocked holds the owner's name for the list in
+-- Settings.
+function HRA.IsBlocked(key)
+    return key ~= nil and HousingRoomAmbienceDB.blocked[key] ~= nil
+end
+
+function HRA.BlockHouse(key)
+    local h = HRA.GetHouse(key)
+    HousingRoomAmbienceDB.blocked[key] = h and h.owner or HRA.houseOwner or true
+    HousingRoomAmbienceDB.houses[key] = nil
+    HRA.Refresh()
+end
+
+function HRA.UnblockHouse(key)
+    HousingRoomAmbienceDB.blocked[key] = nil
+    if key == HRA.house then
+        HRA.RequestHouse(key)
+    end
+    HRA.Refresh()
+end
+
+function HRA.ToggleHouseMute()
+    local h = HRA.GetHouse(HRA.house)
+    if h then
+        h.muted = not h.muted or nil
+        HRA.Refresh()
+    end
+end
+
+-- Every owner edit goes to the group right away.
+local function Commit(h, target, e)
+    h.mine = true
+    h.owner = HRA.houseOwner
+    -- two edits in the same second still need to tell apart on the wire
+    e.ts = math.max(GetServerTime(), (e.ts or 0) + 1)
+    HRA.PutEntry(h, target, e)
+    HRA.SendEntry(HRA.house, target)
+    HRA.Refresh()
+end
+
+-- The owner changing one field of a room or of the default: key "ambience"
+-- (a file id) or "music" (a list of file ids), value nil clears it.
+function HRA.EditEntry(target, key, value)
+    local h = HRA.MakeHouse(HRA.house)
+    local e = HRA.GetEntry(h, target) or {}
+    if target ~= "H" and not e.n then
+        local top = 0
+        for _, room in pairs(h.rooms) do
+            top = math.max(top, room.n or 0)
+        end
+        e.n = top + 1
+    end
+    if key == "music" and value and #value == 0 then
+        value = nil
+    end
+    e[key] = value
+    Commit(h, target, e)
+end
+
+-- A room removed in the layout editor loses its sounds, since the game
+-- hands its GUID to the next room built. The remove event doesn't say which
+-- room, but the editor has you select it first, so it's the last one picked.
+local picked
+
+function HRA.OnLayoutEvent(event, hasSelection)
+    if event == "HOUSING_LAYOUT_ROOM_SELECTION_CHANGED" then
+        if hasSelection then
+            picked = C_HousingLayout.GetSelectedRoom()
+        end
+        return
+    end
+    local h = HRA.isOwner and picked and HRA.GetHouse(HRA.house)
+    local e = h and h.rooms[picked]
+    if e then
+        Commit(h, picked, { n = e.n, ts = e.ts })
+    end
+    picked = nil
+end
+
+-- The game gives no room for a step or two in the doorway between rooms, so
+-- the last room holds until the next one shows up.
+local function Tick()
+    local room = C_HousingLayout.GetRoomPlayerIsIn()
+    if room and room ~= HRA.room then
+        HRA.room = room
+        HRA.Refresh()
+    end
+    HRA.TickSounds()
+end
+
+-- PLAYER_ENTERING_WORLD and ZONE_CHANGED_NEW_AREA. The house key comes later
+-- with CURRENT_HOUSE_INFO_RECIEVED, up to a few seconds after a reload.
+function HRA.CheckHouse()
+    if C_Housing.IsInsideHouse() then
+        if not ticker then
+            ticker = C_Timer.NewTicker(TICK, Tick)
+            grouped = IsInGroup()
+            HRA.events:RegisterEvent("GROUP_ROSTER_UPDATE")
+            HRA.events:RegisterEvent("HOUSING_LAYOUT_ROOM_SELECTION_CHANGED")
+            HRA.events:RegisterEvent("HOUSING_LAYOUT_ROOM_REMOVED")
+        end
+        C_Housing.RequestCurrentHouseInfo()
+        return
+    end
+    if ticker then
+        ticker:Cancel()
+        ticker = nil
+        HRA.events:UnregisterEvent("GROUP_ROSTER_UPDATE")
+        HRA.events:UnregisterEvent("HOUSING_LAYOUT_ROOM_SELECTION_CHANGED")
+        HRA.events:UnregisterEvent("HOUSING_LAYOUT_ROOM_REMOVED")
+        HRA.house, HRA.houseOwner, HRA.isOwner, HRA.room = nil, nil, false, nil
+        HRA.Preview(nil)
+        HRA.Refresh()
+    end
+end
+
+-- Blizzard's spelling. It fires two or three times a visit and out on the
+-- plot too, sometimes a moment before ZONE_CHANGED_NEW_AREA, so it only counts
+-- inside and once per house. houseGUID in the info is a per session handle,
+-- but the neighborhood and plot stay the same for everybody.
+function HRA.OnHouseInfo(info)
+    if not C_Housing.IsInsideHouse() then
+        return
+    end
+    if not ticker then
+        HRA.CheckHouse()
+    end
+    if not (info.neighborhoodGUID and info.plotID) then
+        return
+    end
+    local key = info.neighborhoodGUID .. ":" .. info.plotID
+    if key == HRA.house then
+        return
+    end
+    HRA.house = key
+    HRA.houseOwner = info.ownerName
+    HRA.isOwner = C_Housing.IsInsideOwnedHouse()
+    local h = HRA.GetHouse(key)
+    if h then
+        h.owner = info.ownerName or h.owner
+    end
+    HRA.RequestHouse(key)
+    HRA.Refresh()
+end
+
+-- Joining a group inside a house asks it for the sounds, the same as walking in.
+function HRA.OnRosterUpdate()
+    local now = IsInGroup()
+    if now and not grouped and HRA.house then
+        HRA.RequestHouse(HRA.house)
+    end
+    grouped = now
+end

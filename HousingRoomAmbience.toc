@@ -1,0 +1,30 @@
+## Interface: 120100, 120105
+## Title: Housing Room Ambience
+## Notes: Ambience and a music playlist for each room of your house, picked by you and heard by your group or guild when they visit.
+## Category-enUS: Housing
+## Category: Housing
+## Version: 0.9.1
+## Author: Rothirr
+## X-Curse-Project-ID: 1716892
+## SavedVariables: HousingRoomAmbienceDB
+## IconTexture: Interface\AddOns\HousingRoomAmbience\Media\Logo.png
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+HousingRoomAmbience.lua
+Core\Strings.lua
+Data\MusicList.lua
+Data\AmbienceList.lua
+Core\Sounds.lua
+Core\Player.lua
+Core\House.lua
+Core\Sync.lua
+UI\Skins.lua
+UI\Picker.lua
+UI\RoomWindow.lua
+UI\Strip.lua
+UI\Minimap.lua
+UI\Settings.lua

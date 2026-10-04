@@ -1,9 +1,0 @@
-## Interface: 120007
-## Title: Chamberlain Minstrel
-## Notes: A blank-slate WoW retail addon.
-## Version: 0.1.0
-## Author: Rothirr
-## X-Curse-Project-ID: 0
-## SavedVariables: ChamberlainMinstrelDB
-
-ChamberlainMinstrel.lua

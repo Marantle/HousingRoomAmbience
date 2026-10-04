@@ -4,10 +4,9 @@
   },
   "diagnostics": {
     "globals": [
-      "CM",
-      "ChamberlainMinstrelDB",
+      "HousingRoomAmbienceDB",
       "SlashCmdList",
-      "SLASH_CM1",
+      "SLASH_ROOMAMBIENCE1",
       "C_Timer",
       "C_Spell",
       "C_ChatInfo",

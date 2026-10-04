@@ -1,0 +1,283 @@
+local _, HRA = ...
+
+-- Anyone can open this to see what's set, but only the owner standing in the
+-- house can change anything.
+
+local COL, PAD, ROW_H = 300, 14, 20
+local W = 2 * COL + 3 * PAD
+local TOP = 88 -- where the two columns start, under the page buttons and note
+local GRID_COLS, GRID_SIZE = 3, 12 -- the first twelve quick picks
+local GRID_ROWS = math.ceil(GRID_SIZE / GRID_COLS)
+local SEC_H = 60 + GRID_ROWS * 26 + 22
+
+local win = CreateFrame("Frame", "HousingRoomAmbienceWindow", UIParent, "BackdropTemplate")
+win:SetSize(W, TOP + SEC_H + PAD)
+win:SetFrameStrata("DIALOG")
+win:SetClampedToScreen(true)
+win:Hide()
+table.insert(UISpecialFrames, "HousingRoomAmbienceWindow")
+HRA.SkinWindow(win, "WIN_TITLE")
+HRA.AddCloseButton(win)
+local ApplyPos = HRA.MakeMovable(win, "windowPos")
+
+local btnSettings = CreateFrame("Button", nil, win)
+btnSettings:SetSize(16, 16)
+btnSettings:SetPoint("RIGHT", win, "TOPRIGHT", -30, -13)
+btnSettings:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+btnSettings:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
+btnSettings:SetScript("OnClick", function()
+    HRA.ToggleSettings()
+end)
+HRA.Tip(btnSettings, "WIN_TT_SETTINGS")
+
+local page = "room" -- which page is up, "room" or "H"
+
+local function EntryKey()
+    return page == "room" and HRA.room or "H"
+end
+
+local function CanEdit()
+    return HRA.isOwner and HRA.house ~= nil and EntryKey() ~= nil
+end
+
+local function Entry()
+    local h = HRA.GetHouse(HRA.house)
+    local key = EntryKey()
+    return h and key and HRA.GetEntry(h, key)
+end
+
+local function Edit(field, value)
+    HRA.EditEntry(EntryKey(), field, value)
+end
+
+local btnRoom = HRA.MakeButton(win, "WIN_THIS_ROOM", 140, 22)
+btnRoom:SetPoint("TOPLEFT", PAD, -34)
+local btnHouse = HRA.MakeButton(win, "WIN_WHOLE_HOUSE", 140, 22)
+btnHouse:SetPoint("LEFT", btnRoom, "RIGHT", 4, 0)
+HRA.Tip(btnHouse, "WIN_TT_WHOLE_HOUSE")
+
+local note = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+note:SetPoint("TOPLEFT", PAD, -66)
+note:SetPoint("RIGHT", -PAD, 0)
+note:SetJustifyH("LEFT")
+note:SetTextColor(HRA.RGBA(HRA.COLORS.muted, 1))
+
+-- One column: a gold heading with a faint rule, the current pick in large
+-- type under it and a full width button at the bottom.
+local function Column(x, headKey, buttonKey)
+    local col = CreateFrame("Frame", nil, win)
+    col:SetSize(COL, SEC_H)
+    col:SetPoint("TOPLEFT", x, -TOP)
+    local head = col:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    head:SetPoint("TOPLEFT")
+    head:SetText(HRA.L[headKey])
+    local rule = HRA.MakeRule(col)
+    rule:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -3)
+    rule:SetPoint("RIGHT")
+    col.current = col:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    col.current:SetPoint("TOPLEFT", 0, -28)
+    col.current:SetPoint("RIGHT", -24, 0)
+    col.current:SetJustifyH("LEFT")
+    col.current:SetWordWrap(false)
+    col.button = HRA.MakeButton(col, buttonKey, COL, 22)
+    col.button:SetPoint("BOTTOMLEFT")
+    return col
+end
+
+local function SetCurrent(col, text, lit)
+    col.current:SetText(text)
+    col.current:SetTextColor(HRA.RGBA(lit and HRA.COLORS.tipGold or HRA.COLORS.muted, 1))
+end
+
+-- Ambience on the left, with a grid of common sounds.
+local amb = Column(PAD, "WIN_AMBIENCE", "WIN_MORE_AMBIENCE")
+amb.button:SetScript("OnClick", function()
+    HRA.OpenPicker("ambience", function(id)
+        Edit("ambience", id)
+    end)
+end)
+
+local clearAmbience = HRA.MakeGlyphButton(amb, "x")
+clearAmbience:SetPoint("TOPRIGHT", 0, -26)
+clearAmbience:SetScript("OnClick", function()
+    Edit("ambience", nil)
+end)
+HRA.Tip(clearAmbience, "WIN_TT_CLEAR_AMBIENCE")
+
+local grid = {}
+local cellW = (COL - (GRID_COLS - 1) * 4) / GRID_COLS
+for i = 1, GRID_SIZE do
+    local pick = HRA.QUICK_AMBIENCE[i]
+    local b = HRA.MakeButton(amb, pick.key, cellW, 22)
+    local col, row = (i - 1) % GRID_COLS, math.floor((i - 1) / GRID_COLS)
+    b:SetPoint("TOPLEFT", col * (cellW + 4), -56 - row * 26)
+    b:SetScript("OnClick", function()
+        Edit("ambience", pick.id)
+    end)
+    b.id = pick.id
+    grid[i] = b
+end
+
+-- Music on the right, with its track list.
+local music = Column(2 * PAD + COL, "WIN_MUSIC", "WIN_ADD_TRACKS")
+
+local scroll, list = HRA.MakeScrollList(music)
+scroll:SetPoint("TOPLEFT", 0, -56)
+scroll:SetPoint("BOTTOMRIGHT", -16, 30)
+list:SetWidth(COL - 16)
+
+-- A muted page stores the silent track as its whole list. The window shows
+-- that as the switch under the list and no tracks.
+local function Muted()
+    local e = Entry()
+    return e and e.music and e.music[1] == HRA.SILENCE
+end
+
+local function Tracks()
+    local e = Entry()
+    return not Muted() and e and e.music or {}
+end
+
+local function RemoveTrack(i)
+    local ids = CopyTable(Tracks())
+    table.remove(ids, i)
+    Edit("music", ids)
+end
+
+local rows = HRA.MakeRowPool(list, ROW_H, function(row, i)
+    row.text:SetPoint("RIGHT", -24, 0)
+    row:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(HRA.MusicPath(self.id) or "", 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    row.remove = HRA.MakeGlyphButton(row, "x")
+    row.remove:SetPoint("RIGHT", -2, 0)
+    row.remove:SetScript("OnClick", function()
+        RemoveTrack(i)
+    end)
+end)
+
+-- Add tracks and the mute share the bottom row. Tracks keep the
+-- housing music quiet on their own, so the mute only matters without them.
+local half = (COL - 4) / 2
+music.button:SetWidth(half)
+local btnMuteHousing = HRA.MakeButton(music, "WIN_MUTE_HOUSING", half, 22)
+btnMuteHousing:SetPoint("BOTTOMRIGHT")
+btnMuteHousing:SetScript("OnClick", function()
+    Edit("music", not Muted() and { HRA.SILENCE } or nil)
+end)
+HRA.Tip(btnMuteHousing, "WIN_TT_MUTE_HOUSING")
+
+music.button:SetScript("OnClick", function()
+    HRA.OpenPicker("music", function(id)
+        -- Tracks() is empty on a muted page, so the first track replaces it
+        local ids = CopyTable(Tracks())
+        if #ids < HRA.MAX_TRACKS then
+            ids[#ids + 1] = id
+            Edit("music", ids)
+        end
+        return #ids < HRA.MAX_TRACKS
+    end, #Tracks() >= HRA.MAX_TRACKS)
+end)
+
+-- Why the controls are grey, or which room the page is for.
+local function NoteText(e, editable)
+    if HRA.quiet then
+        return HRA.L["WIN_NOTE_QUIET"]
+    elseif not C_Housing.IsInsideHouse() then
+        return HRA.L["WIN_NOTE_OUTSIDE"]
+    elseif not HRA.isOwner then
+        return HRA.L["WIN_NOTE_VISITOR"]
+    elseif page == "room" and not HRA.room then
+        return HRA.L["WIN_NOTE_NO_ROOM"]
+    elseif page == "H" then
+        return HRA.L["WIN_NOTE_HOUSE"]
+    elseif editable and e then
+        return string.format(HRA.L["WIN_NOTE_ROOM_X"], HRA.RoomName(e))
+    end
+    return HRA.L["WIN_NOTE_NEW_ROOM"]
+end
+
+local function RefreshAmbience(id, editable)
+    SetCurrent(amb, id and HRA.SoundName(id) or HRA.L["WIN_NO_AMBIENCE"], id ~= nil)
+    clearAmbience:SetShown(editable and id ~= nil)
+    for _, b in ipairs(grid) do
+        b:SetEnabled(editable)
+        HRA.SetButtonActive(b, b.id == id)
+    end
+    amb.button:SetEnabled(editable)
+end
+
+-- The track playing now goes on top in large type and lit in the list, when
+-- it's one of this page's. Otherwise the top line counts the tracks.
+local function RefreshMusic(editable)
+    local ids = Tracks()
+    local _, playing = HRA.NowPlaying()
+    local playingHere
+    for i, id in ipairs(ids) do
+        local row = rows.Get(i)
+        row.id = id
+        row.text:SetText(i .. ".  " .. HRA.SoundName(id))
+        if id == playing then
+            playingHere = true
+            row.text:SetTextColor(HRA.RGBA(HRA.COLORS.tipGold, 1))
+        else
+            row.text:SetTextColor(1, 1, 1)
+        end
+        row.remove:SetShown(editable)
+    end
+    rows.Finish(#ids)
+    if playingHere then
+        SetCurrent(music, HRA.SoundName(playing), true)
+    elseif #ids > 0 then
+        SetCurrent(music, string.format(HRA.L["WIN_TRACKS_X_OF_Y"], #ids, HRA.MAX_TRACKS), false)
+    elseif Muted() then
+        SetCurrent(music, HRA.L["SILENCE"], false)
+    else
+        -- an empty room takes the whole house's music, and without that the
+        -- housing music plays
+        local h = HRA.GetHouse(HRA.house)
+        local fromHouse = page == "room" and h and h.default and h.default.music
+        SetCurrent(music, HRA.L[fromHouse and "WIN_HOUSE_MUSIC" or "WIN_NO_MUSIC"], false)
+    end
+    music.button:SetEnabled(editable and #ids < HRA.MAX_TRACKS)
+    btnMuteHousing:SetEnabled(editable and #ids == 0)
+    HRA.SetButtonActive(btnMuteHousing, Muted())
+end
+
+function HRA.RefreshRoomWindow()
+    if not win:IsShown() then
+        return
+    end
+    local e = Entry()
+    local editable = CanEdit()
+    HRA.SetButtonActive(btnRoom, page == "room")
+    HRA.SetButtonActive(btnHouse, page == "H")
+    note:SetText(NoteText(e, editable))
+    RefreshAmbience(e and e.ambience, editable)
+    RefreshMusic(editable)
+end
+
+local function ShowPage(which)
+    page = which
+    HRA.RefreshRoomWindow()
+end
+btnRoom:SetScript("OnClick", function()
+    ShowPage("room")
+end)
+btnHouse:SetScript("OnClick", function()
+    ShowPage("H")
+end)
+
+win:SetScript("OnShow", HRA.RefreshRoomWindow)
+
+function HRA.ToggleRoomWindow()
+    if win:IsShown() then
+        win:Hide()
+        return
+    end
+    ApplyPos(0, 60)
+    win:Show()
+end

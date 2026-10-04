@@ -3,43 +3,54 @@ max_line_length = false
 
 -- Globals the addon writes to
 globals = {
-    "CM",
-    "ChamberlainMinstrelDB",
-    "SLASH_CM1",
+    "HousingRoomAmbienceDB",
+    "SLASH_ROOMAMBIENCE1",
+    "SLASH_ROOMAMBIENCE2",
     "SlashCmdList",
+    "UISpecialFrames",
 }
 
 -- WoW API globals we read but never assign to
 read_globals = {
     -- Namespaced APIs
     "C_Timer",
-    "C_Spell",
+    "C_AddOns",
     "C_ChatInfo",
-    "Settings",
+    "C_Housing",
+    "C_HousingLayout",
+    "C_Sound",
+    "MenuUtil",
     -- Frame creation
     "CreateFrame",
+    "CreateColor",
     "UIParent",
+    "LibStub",
     "GameTooltip",
+    "GameTooltip_Hide",
     -- Font templates
     "GameFontNormal",
     "GameFontNormalSmall",
-    -- Unit
+    "GameFontHighlightSmall",
+    "GameFontDisableSmall",
+    -- Sound
+    "PlaySoundFile",
+    "StopSound",
+    "PlayMusic",
+    "StopMusic",
+    "GetCVar",
+    "GetCVarBool",
+    -- Unit and group
     "UnitName",
-    "UnitGUID",
-    "UnitExists",
-    "UnitIsUnit",
-    -- Group
     "IsInGroup",
+    "IsInGuild",
+    "Ambiguate",
     "IsInRaid",
-    "GetRaidRosterInfo",
     "LE_PARTY_CATEGORY_INSTANCE",
-    -- Combat / encounter
-    "IsEncounterInProgress",
-    "InCombatLockdown",
+    "LE_PARTY_CATEGORY_HOME",
     -- Misc
     "GetTime",
-    "RAID_CLASS_COLORS",
-    "CLASS_SORT_ORDER",
-    "Minimap",
-    "GetCursorPosition",
+    "GetServerTime",
+    "issecretvalue",
+    "CopyTable",
+    "wipe",
 }
