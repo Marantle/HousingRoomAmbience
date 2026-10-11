@@ -13,6 +13,7 @@ HRA.L = {
     BLOCKED_NOTICE = "House blocked. You can unblock it in the settings.",
 
     ROOM_X = "Room %d",
+    YARD = "Yard",
     CLOSE = "Close",
 
     WIN_TITLE = "Room Ambience",
@@ -32,12 +33,13 @@ HRA.L = {
     WIN_MUTE_HOUSING = "Mute housing music",
     WIN_TT_MUTE_HOUSING = "Keep the game's housing music quiet here. Tracks you add do that on their own.",
     WIN_TRACKS_X_OF_Y = "%d of %d tracks",
-    WIN_NOTE_OUTSIDE = "Go into a house to see its sounds.",
+    WIN_NOTE_OUTSIDE = "Go into a house or its yard to see the sounds.",
     WIN_NOTE_VISITOR = "Only the owner of this house can change its sounds.",
     WIN_NOTE_NO_ROOM = "Stand in a room to set its sounds.",
     WIN_NOTE_HOUSE = "Set sounds here for the rooms that have none of their own.",
     WIN_NOTE_ROOM_X = "You're in %s.",
     WIN_NOTE_NEW_ROOM = "This room has no sounds yet.",
+    WIN_NOTE_YARD = "You're in the yard.",
     WIN_NOTE_QUIET = "Chamberlain is on, so you won't hear these sounds. Your group still gets them.",
 
     PICK_TITLE_MUSIC = "Add music",

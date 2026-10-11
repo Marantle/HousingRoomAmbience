@@ -12,14 +12,18 @@ local _, HRA = ...
 HRA.house = nil -- key of the house you stand in, nil until the game says
 HRA.houseOwner = nil
 HRA.isOwner = false
-HRA.room = nil -- the game's GUID for the room you stand in
+HRA.room = nil -- the game's GUID for the room you stand in, or YARD
 
--- There is no event for walking between rooms, so this polls. Only inside a
--- house, and a tick that finds the same room does nothing but keep the sounds
--- going.
+-- The yard goes in h.rooms like a room, under a key no GUID can have.
+HRA.YARD = "Y"
+
+-- There is no event for walking between rooms, so this polls. Only in a
+-- house or its yard, and a tick that finds the same room does nothing but
+-- keep the sounds going.
 local TICK = 0.5
 local ticker
 local grouped = false
+local inYard = false
 
 function HRA.GetHouse(key)
     return key and HousingRoomAmbienceDB.houses[key]
@@ -49,7 +53,10 @@ end
 
 -- The game has no room names, so a room goes by the order it got its first
 -- sound in.
-function HRA.RoomName(e)
+function HRA.RoomName(target, e)
+    if target == HRA.YARD then
+        return HRA.L["YARD"]
+    end
     return string.format(HRA.L["ROOM_X"], e.n or 0)
 end
 
@@ -125,7 +132,7 @@ end
 function HRA.EditEntry(target, key, value)
     local h = HRA.MakeHouse(HRA.house)
     local e = HRA.GetEntry(h, target) or {}
-    if target ~= "H" and not e.n then
+    if target ~= "H" and target ~= HRA.YARD and not e.n then
         local top = 0
         for _, room in pairs(h.rooms) do
             top = math.max(top, room.n or 0)
@@ -162,7 +169,7 @@ end
 -- The game gives no room for a step or two in the doorway between rooms, so
 -- the last room holds until the next one shows up.
 local function Tick()
-    local room = C_HousingLayout.GetRoomPlayerIsIn()
+    local room = inYard and HRA.YARD or C_HousingLayout.GetRoomPlayerIsIn()
     if room and room ~= HRA.room then
         HRA.room = room
         HRA.Refresh()
@@ -170,10 +177,28 @@ local function Tick()
     HRA.TickSounds()
 end
 
--- PLAYER_ENTERING_WORLD and ZONE_CHANGED_NEW_AREA. The house key comes later
--- with CURRENT_HOUSE_INFO_RECIEVED, up to a few seconds after a reload.
+function HRA.OnHousing()
+    return C_Housing.IsInsideHouse() or C_Housing.IsInsidePlot()
+end
+
+-- IsInsideOwnedHouse is for indoors only, out in the yard it's the plot
+local function OwnsHere()
+    if inYard then
+        return C_Housing.IsInsideOwnedPlot()
+    end
+    return C_Housing.IsInsideOwnedHouse()
+end
+
+-- PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA and the plot events, which
+-- fire on each step on or off a plot and through the front door. The house
+-- key comes later with CURRENT_HOUSE_INFO_RECIEVED, up to a few seconds after
+-- a reload.
 function HRA.CheckHouse()
-    if C_Housing.IsInsideHouse() then
+    if HRA.OnHousing() then
+        inYard = not C_Housing.IsInsideHouse()
+        if HRA.house then
+            HRA.isOwner = OwnsHere()
+        end
         if not ticker then
             ticker = C_Timer.NewTicker(TICK, Tick)
             grouped = IsInGroup()
@@ -191,17 +216,19 @@ function HRA.CheckHouse()
         HRA.events:UnregisterEvent("HOUSING_LAYOUT_ROOM_SELECTION_CHANGED")
         HRA.events:UnregisterEvent("HOUSING_LAYOUT_ROOM_REMOVED")
         HRA.house, HRA.houseOwner, HRA.isOwner, HRA.room = nil, nil, false, nil
+        inYard = false
         HRA.Preview(nil)
         HRA.Refresh()
     end
 end
 
--- Blizzard's spelling. It fires two or three times a visit and out on the
--- plot too, sometimes a moment before ZONE_CHANGED_NEW_AREA, so it only counts
--- inside and once per house. houseGUID in the info is a per session handle,
--- but the neighborhood and plot stay the same for everybody.
+-- Blizzard's spelling. It fires two or three times a visit, sometimes a
+-- moment before ZONE_CHANGED_NEW_AREA, so it counts once per house. Off the
+-- plot it still names the last house, so it only counts in a house or a yard.
+-- houseGUID in the info is a per session handle, but the neighborhood and
+-- plot stay the same for everybody.
 function HRA.OnHouseInfo(info)
-    if not C_Housing.IsInsideHouse() then
+    if not HRA.OnHousing() then
         return
     end
     if not ticker then
@@ -216,7 +243,7 @@ function HRA.OnHouseInfo(info)
     end
     HRA.house = key
     HRA.houseOwner = info.ownerName
-    HRA.isOwner = C_Housing.IsInsideOwnedHouse()
+    HRA.isOwner = OwnsHere()
     local h = HRA.GetHouse(key)
     if h then
         h.owner = info.ownerName or h.owner

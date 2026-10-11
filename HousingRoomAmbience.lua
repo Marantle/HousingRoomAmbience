@@ -1,6 +1,6 @@
 local ADDON, HRA = ...
 
-HRA.VERSION = "0.9.1"
+HRA.VERSION = "0.10.0"
 
 local DEFAULT_SETTINGS = {
     muteAll = false,
@@ -21,6 +21,8 @@ events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 events:RegisterEvent("CURRENT_HOUSE_INFO_RECIEVED")
+events:RegisterEvent("HOUSE_PLOT_ENTERED")
+events:RegisterEvent("HOUSE_PLOT_EXITED")
 events:RegisterEvent("CHAT_MSG_ADDON")
 
 events:SetScript("OnEvent", function(_, event, ...)
@@ -52,6 +54,8 @@ events:SetScript("OnEvent", function(_, event, ...)
                 HRA.Print(HRA.L["QUIET_NOTICE"])
             end
         end
+        HRA.CheckHouse()
+    elseif event == "HOUSE_PLOT_ENTERED" or event == "HOUSE_PLOT_EXITED" then
         HRA.CheckHouse()
     elseif event == "CURRENT_HOUSE_INFO_RECIEVED" then
         HRA.OnHouseInfo(...)

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.0
+- Your yard is a room now. Stand anywhere on your plot to give it its own ambience and music, and visitors hear it when they walk onto the plot.
+
 ## 0.9.1
 - Marked as up to date for patch 12.1.5
 

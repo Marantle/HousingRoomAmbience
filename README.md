@@ -13,7 +13,7 @@ Stand in a room of your own house and click the pencil on the strip, or type
 `/roomambience`. Ambience is on the left, where you click a common sound or
 search the game's whole list. The right side holds up to 12 music tracks that
 play in turn, or shuffled. The Whole house page picks what plays in every room
-you haven't set.
+you haven't set. Out on your plot the yard works the same way as a room.
 
 The strip at the bottom of the screen shows what's playing. Left click the
 speaker to mute the house you're in. Right click it for a menu that mutes
@@ -22,7 +22,8 @@ every house, opens the settings or blocks a house.
 Sharing is off until you turn it on with Share with my group or Share with my
 guild in the settings. Sounds go out when somebody walks into a house or joins
 your group, and when the owner changes a room. Nobody sees a popup or a chat
-line.
+line. A visitor hears your rooms only with this addon installed and the same
+switch turned on.
 
 If you also use Chamberlain, which plays room sounds too, this addon stays
 quiet so the two don't play over each other. Rooms you set here still reach

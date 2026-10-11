@@ -224,8 +224,8 @@ function HRA.RefreshStrip()
     local ambience, track, pos, n, stopped = HRA.NowPlaying()
     local muted = s.muteAll or (h and h.muted) or false
     local room = HRA.room and h and h.rooms[HRA.room]
-    strip.place = room and HRA.RoomName(room) or HouseName(h)
-    tagText:SetText(room and HRA.RoomName(room):upper() or HRA.L["STRIP_TAG_HOUSE"])
+    strip.place = room and HRA.RoomName(HRA.room, room) or HouseName(h)
+    tagText:SetText(room and strip.place:upper() or HRA.L["STRIP_TAG_HOUSE"])
     tag:SetWidth(tagText:GetUnboundedStringWidth() + 10)
 
     ambLine:SetText(ambience and HRA.SoundName(ambience) or HRA.L["STRIP_NO_AMBIENCE"])

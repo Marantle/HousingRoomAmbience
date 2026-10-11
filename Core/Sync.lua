@@ -4,7 +4,7 @@ local _, HRA = ...
 -- has switched on:
 --   R|<house>|<count>|<newest>
 --   S|<house>|<entry>;<entry>;...
--- with an entry as <room or H>,<ts>,<n>,<ambience>,<music>. The house and room
+-- with an entry as <room, H or Y>,<ts>,<n>,<ambience>,<music>. The house and room
 -- go without their "Housing-" front, every number is base 36, music ids are
 -- joined by dots, and 0 stands for none. As many entries as fit go in one S,
 -- since the game counts messages more than it counts bytes.
@@ -164,7 +164,7 @@ local function EntryText(target, e)
         end
         music = table.concat(ids, ".")
     end
-    local room = target == "H" and "H" or Short(target)
+    local room = (target == "H" or target == HRA.YARD) and target or Short(target)
     return table.concat({ room, B36(e.ts), B36(e.n or 0), B36(e.ambience or 0), music }, ",")
 end
 
@@ -337,7 +337,9 @@ end
 
 local function ReadEntry(text)
     local room, ts, n, ambience, music = text:match("^([^,]+),([^,]+),([^,]+),([^,]+),([^,]+)$")
-    local target = room == "H" and "H" or Long(room, "")
+    -- 0.9 copies read Y as a room called Housing-Y and send it back as Y,
+    -- so they pass the yard on without knowing it
+    local target = (room == "H" or room == HRA.YARD) and room or Long(room, "")
     ts, n, ambience = Num(ts, 2 ^ 31), Num(n, 9999), Num(ambience, 2 ^ 31)
     if not (target and ts and n and ambience) or ts > GetServerTime() + FUTURE_SLACK then
         return

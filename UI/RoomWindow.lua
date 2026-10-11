@@ -186,7 +186,7 @@ end)
 local function NoteText(e, editable)
     if HRA.quiet then
         return HRA.L["WIN_NOTE_QUIET"]
-    elseif not C_Housing.IsInsideHouse() then
+    elseif not HRA.OnHousing() then
         return HRA.L["WIN_NOTE_OUTSIDE"]
     elseif not HRA.isOwner then
         return HRA.L["WIN_NOTE_VISITOR"]
@@ -194,8 +194,10 @@ local function NoteText(e, editable)
         return HRA.L["WIN_NOTE_NO_ROOM"]
     elseif page == "H" then
         return HRA.L["WIN_NOTE_HOUSE"]
+    elseif HRA.room == HRA.YARD then
+        return HRA.L["WIN_NOTE_YARD"]
     elseif editable and e then
-        return string.format(HRA.L["WIN_NOTE_ROOM_X"], HRA.RoomName(e))
+        return string.format(HRA.L["WIN_NOTE_ROOM_X"], HRA.RoomName(HRA.room, e))
     end
     return HRA.L["WIN_NOTE_NEW_ROOM"]
 end
