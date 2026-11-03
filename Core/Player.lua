@@ -226,7 +226,15 @@ function HRA.TickSounds()
     end
     Loop(ambience)
     if track.handle and not C_Sound.IsPlaying(track.handle) then
-        HRA.SkipTrack(1)
+        -- Tabbed out with background sound off, a track dies as soon as it
+        -- starts. Moving on from that runs through the whole list, so the same
+        -- track tries again until it holds.
+        if GetTime() - track.started < 1 then
+            Halt(track)
+            Start(track)
+        else
+            HRA.SkipTrack(1)
+        end
     end
 end
 

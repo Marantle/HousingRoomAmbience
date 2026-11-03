@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.1
+- A playlist no longer runs through its tracks at high speed while the game is tabbed out.
+
 ## 0.10.0
 - Your yard is a room now. Stand anywhere on your plot to give it its own ambience and music, and visitors hear it when they walk onto the plot.
 
