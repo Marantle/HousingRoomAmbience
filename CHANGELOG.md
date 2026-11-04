@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+- The strip shows how far into a track you are and how long it is, and the music picker shows each track's length.
+- Search the music picker by length. >70 finds tracks over 70 seconds and <30 finds tracks under 30 seconds. You can add words too, like tavern >70.
+- With Sound in Background off, a track now keeps playing when you alt-tab.
+- I removed 473 tracks from the music list that didn't seem to play. A playlist skips any of them it still holds, and a room set to only those tracks goes back to the housing music. If one of them did work for you, please report it and I'll add it back.
+
 ## 0.10.1
 - A playlist no longer runs through its tracks at high speed while the game is tabbed out.
 

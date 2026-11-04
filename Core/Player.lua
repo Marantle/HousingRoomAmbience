@@ -1,10 +1,11 @@
 local _, HRA = ...
 
--- Everything plays through PlaySoundFile, music included, since PlayMusic
--- loops one file forever and never says when it's done. A track on the Music
--- channel hands back a handle that C_Sound.IsPlaying can ask about, which is
--- how the playlist knows to move on. The housing music would play on top of
--- it, so while a playlist runs PlayMusic holds the game's silent track instead.
+-- Music goes through PlayMusic, which keeps playing when you alt-tab with
+-- background sound off, where PlaySoundFile dies (seen in game 2026-11-03). It
+-- loops one file and never says when it's done, so the playlist moves on by the
+-- length from the list. Stopped, previewing or in a silent room, PlayMusic holds
+-- the game's silent track so the housing music stays out. Ambience and previews
+-- go through PlaySoundFile, whose handle C_Sound.IsPlaying can ask about.
 
 local FADE_MS = 1500
 
@@ -12,10 +13,15 @@ local FADE_MS = 1500
 -- before its end and the old copy fades out under the new one.
 local OVERLAP = 0.6
 
+-- PlayMusic starts a track over by itself at the end, lengths are rounded up and
+-- the ticker runs every half second, so the next track comes in this early.
+local END_EARLY = 1
+
 -- A slot is one sound at a time on one channel.
 local ambience = { channel = "Ambience" }
-local track = { channel = "Music" }
 local preview = {}
+
+local track = {}
 
 -- The API won't say how long a file is. A loop gets timed the first time
 -- through and restarts a little early after that. Per session only, since a
@@ -25,7 +31,7 @@ local lengths = {}
 local playlist = { order = {}, pos = 0 }
 local paused = false -- the picker is playing something over the room
 local stopped = false -- the strip's stop button, music only, for this session
-local holding = false -- PlayMusic has the silent file on
+local musicOurs = false -- PlayMusic has something of ours on
 
 -- One chat line per session and channel the first time a sound of ours starts
 -- while the player has that channel off, so a quiet house doesn't look broken.
@@ -81,21 +87,9 @@ end
 
 local channelWatch = CreateFrame("Frame")
 
-local function Hold(on)
-    if on == holding then
-        return
-    end
-    holding = on
-    if on then
-        PlayMusic(HRA.SILENCE)
-    else
-        StopMusic()
-    end
-end
-
 -- only listening while there's something to put back
 local function Watch()
-    if holding or ambience.file then
+    if musicOurs or ambience.file then
         channelWatch:RegisterEvent("CVAR_UPDATE")
     else
         channelWatch:UnregisterEvent("CVAR_UPDATE")
@@ -108,12 +102,20 @@ local function CurrentTrack()
 end
 
 local function PlayTrack()
-    Halt(track)
-    track.file = CurrentTrack()
-    -- a silent room is the held silence alone, with nothing on top
-    if track.file and track.file ~= HRA.SILENCE and not paused and not stopped then
-        Start(track)
-        WarnIfMuted("Music")
+    local file = CurrentTrack()
+    track.started = nil
+    if playlist.ids or paused then
+        musicOurs = true
+        if paused or stopped or file == HRA.SILENCE then
+            PlayMusic(HRA.SILENCE)
+        else
+            PlayMusic(file)
+            track.started, track.length = GetTime(), HRA.MusicLength(file)
+            WarnIfMuted("Music")
+        end
+    elseif musicOurs then
+        musicOurs = false
+        StopMusic()
     end
     HRA.RefreshStrip()
     HRA.RefreshRoomWindow()
@@ -151,7 +153,20 @@ local function BuildOrder(first)
     end
 end
 
+-- A saved or shared list can still hold a track that's gone from the music list,
+-- which the game can't play. With none left the housing music stays on.
+local function Playable(ids)
+    local kept = {}
+    for _, id in ipairs(ids) do
+        if HRA.MusicLength(id) then
+            kept[#kept + 1] = id
+        end
+    end
+    return kept[1] and kept
+end
+
 local function SetPlaylist(ids)
+    ids = ids and Playable(ids)
     local key = ids and table.concat(ids, ",")
     if key == playlist.key then
         return
@@ -162,7 +177,6 @@ local function SetPlaylist(ids)
     if ids then
         BuildOrder(nil)
     end
-    Hold(ids ~= nil or paused)
     PlayTrack()
 end
 
@@ -225,16 +239,17 @@ function HRA.TickSounds()
         return
     end
     Loop(ambience)
-    if track.handle and not C_Sound.IsPlaying(track.handle) then
-        -- Tabbed out with background sound off, a track dies as soon as it
-        -- starts. Moving on from that runs through the whole list, so the same
-        -- track tries again until it holds.
-        if GetTime() - track.started < 1 then
-            Halt(track)
-            Start(track)
-        else
-            HRA.SkipTrack(1)
-        end
+    if track.started and GetTime() - track.started >= track.length - END_EARLY then
+        HRA.SkipTrack(1)
+    end
+    HRA.RefreshStripTime()
+end
+
+-- How far into the track we are and its length, nothing while no track of ours
+-- plays.
+function HRA.TrackTime()
+    if track.started then
+        return GetTime() - track.started, track.length
     end
 end
 
@@ -245,10 +260,11 @@ function HRA.Preview(id, kind)
     preview.file = id
     preview.channel = kind == "music" and "Music" or "Ambience"
     if id then
-        paused = true
-        Halt(ambience)
-        Halt(track)
-        Hold(true)
+        if not paused then
+            paused = true
+            Halt(ambience)
+            PlayTrack()
+        end
         Start(preview)
         return
     end
@@ -256,18 +272,15 @@ function HRA.Preview(id, kind)
         return
     end
     paused = false
-    Hold(playlist.ids ~= nil)
     if ambience.file then
         Start(ambience)
     end
-    if track.file and not stopped then
-        Start(track)
-    end
+    PlayTrack()
 end
 
 -- A channel turned off and on again (Ctrl+M, Ctrl+S) has dropped our sound,
 -- and a refused start left no handle for the ticker to watch. Music comes back
--- as the zone's own, so the silent file goes on again too.
+-- as the zone's own, so ours goes on again too.
 local MUSIC_CVARS = { Sound_EnableMusic = true, Sound_EnableAllSound = true }
 local AMBIENCE_CVARS = { Sound_EnableAmbience = true, Sound_EnableAllSound = true }
 
@@ -275,17 +288,10 @@ channelWatch:SetScript("OnEvent", function(_, _, cvar)
     if not (MUSIC_CVARS[cvar] or AMBIENCE_CVARS[cvar]) or not GetCVarBool(cvar) then
         return
     end
-    if MUSIC_CVARS[cvar] and holding then
-        holding = false
-        Hold(true)
+    if MUSIC_CVARS[cvar] and musicOurs then
+        PlayTrack()
     end
-    if paused then
-        return
-    end
-    if MUSIC_CVARS[cvar] and track.file and not stopped then
-        Start(track)
-    end
-    if AMBIENCE_CVARS[cvar] and ambience.file then
+    if not paused and AMBIENCE_CVARS[cvar] and ambience.file then
         Start(ambience)
     end
 end)
@@ -293,5 +299,5 @@ end)
 -- What the strip shows, in the order it's returned.
 function HRA.NowPlaying()
     local ids = playlist.ids
-    return ambience.file, track.file, playlist.pos, ids and #ids or 0, stopped
+    return ambience.file, CurrentTrack(), playlist.pos, ids and #ids or 0, stopped
 end

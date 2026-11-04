@@ -151,13 +151,33 @@ end
 local flame, ambLine = Line("flame", TOP_Y, "GameFontNormal")
 local note, subLine = Line("note", SUB_Y, "GameFontHighlightSmall")
 
--- Both lines run up to the controls, the top one up to the tag before them.
+-- Room for the 1:05/3:20 text.
+local TIME_W = 58
+local timeText = strip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+local shownSecond -- so the text only gets set when the second changes
+
+-- From the house ticker.
+function HRA.RefreshStripTime()
+    if not timeText:IsVisible() then
+        return
+    end
+    local at, len = HRA.TrackTime()
+    at = math.floor(at)
+    if at ~= shownSecond then
+        shownSecond = at
+        timeText:SetText(HRA.SongTime(at) .. "/" .. HRA.SongTime(len))
+    end
+end
+
+-- Both lines run up to the controls, the top one up to the tag before them and
+-- the bottom one up to the time.
 local function Place()
     local right = 6 + controls:GetWidth() + 8
     tag:ClearAllPoints()
     tag:SetPoint("TOPRIGHT", -right, TOP_Y + 1)
     ambLine:SetPoint("TOPRIGHT", -(right + tag:GetWidth() + 6), TOP_Y)
-    subLine:SetPoint("TOPRIGHT", -right, SUB_Y)
+    timeText:SetPoint("TOPRIGHT", -right, SUB_Y)
+    subLine:SetPoint("TOPRIGHT", -(right + (timeText:IsShown() and TIME_W + 6 or 0)), SUB_Y)
 end
 
 -- Full names on hover, since both lines get cut short.
@@ -258,5 +278,8 @@ function HRA.RefreshStrip()
     btnShuffle:SetLit(s.shuffle)
     btnEdit:SetShown(HRA.isOwner)
     LayoutControls()
+    timeText:SetShown(HRA.TrackTime() ~= nil)
     Place()
+    shownSecond = nil
+    HRA.RefreshStripTime()
 end

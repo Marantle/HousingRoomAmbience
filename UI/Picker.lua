@@ -7,6 +7,7 @@ local _, HRA = ...
 
 local ROW_H = 18
 local MAX_ROWS = 200
+local TIME_W = 32
 
 local catcher = CreateFrame("Button", "HousingRoomAmbiencePicker", UIParent)
 catcher:SetAllPoints(UIParent)
@@ -55,6 +56,10 @@ btnClose:SetPoint("BOTTOMRIGHT", -12, 10)
 local Render
 
 local rows = HRA.MakeRowPool(list, ROW_H, function(row)
+    row.time = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.time:SetWidth(TIME_W)
+    row.time:SetJustifyH("RIGHT")
+    row.time:SetPoint("RIGHT", -6, 0)
     row:SetScript("OnClick", function(self)
         selected = self.id
         HRA.Preview(selected, kind)
@@ -66,6 +71,8 @@ local function RenderRow(i, entry)
     local row = rows.Get(i)
     row.id = entry.id
     row.text:SetText(entry.text)
+    row.text:SetPoint("RIGHT", entry.seconds and -(TIME_W + 12) or -6, 0)
+    row.time:SetText(entry.seconds and HRA.SongTime(entry.seconds) or "")
     -- a row without an id is a header
     row:EnableMouse(entry.id ~= nil)
     if not entry.id then
@@ -85,8 +92,10 @@ function Render()
     btnUse:SetEnabled(selected ~= nil and not btnUse.full)
 end
 
-local function Add(id, text)
-    results[#results + 1] = { id = id, text = text }
+-- Says whether the list is full now.
+local function Add(id, text, seconds)
+    results[#results + 1] = { id = id, text = text, seconds = seconds }
+    return #results == MAX_ROWS
 end
 
 -- Every sound of this kind the house already plays somewhere, so the track
@@ -106,7 +115,7 @@ local function ListInHouse()
                     Add(nil, HRA.L["PICK_IN_HOUSE"])
                 end
                 seen[id] = true
-                Add(id, "   " .. HRA.SoundName(id))
+                Add(id, "   " .. HRA.SoundName(id), kind == "music" and HRA.MusicLength(id))
             end
         end
     end
@@ -127,13 +136,55 @@ local function Matches(text, words)
     return true
 end
 
+-- Takes >70 and <30 out of the words and hands back the two limits in seconds. A
+-- lone > or < is somebody still typing, so it goes too and sets nothing.
+local function TakeLengths(words)
+    local over, under
+    for i = #words, 1, -1 do
+        local sign, seconds = words[i]:match("^([<>])(%d*)$")
+        if sign then
+            table.remove(words, i)
+            if sign == ">" then
+                over = tonumber(seconds) or over
+            else
+                under = tonumber(seconds) or under
+            end
+        end
+    end
+    return over, under
+end
+
+local function ListMusic(words, over, under)
+    for id, length, path in HRA.MUSIC_LIST:gmatch("(%d+);(%d+);([^\n]+)") do
+        local seconds = tonumber(length)
+        if Matches(path, words) and (not over or seconds > over) and (not under or seconds < under) then
+            if Add(tonumber(id), path, seconds) then
+                break
+            end
+        end
+    end
+end
+
+local function ListAmbience(words)
+    for id, path in HRA.AMBIENCE_LIST:gmatch("(%d+);([^\n]+)") do
+        if Matches(path, words) and Add(tonumber(id), path) then
+            break
+        end
+    end
+end
+
 local function Search(text)
     wipe(results)
     local words = {}
     for word in text:lower():gmatch("%S+") do
         words[#words + 1] = word
     end
-    if #words == 0 then
+    local music = kind == "music"
+    local over, under
+    if music then
+        over, under = TakeLengths(words)
+    end
+    if #words == 0 and not over and not under then
         ListInHouse()
         if kind == "ambience" then
             Add(nil, HRA.L["PICK_QUICK"])
@@ -141,16 +192,12 @@ local function Search(text)
                 Add(pick.id, "   " .. HRA.L[pick.key])
             end
         end
-        status:SetText(HRA.L[kind == "music" and "PICK_EMPTY_MUSIC" or "PICK_EMPTY_AMBIENCE"])
+        status:SetText(HRA.L[music and "PICK_EMPTY_MUSIC" or "PICK_EMPTY_AMBIENCE"])
     else
-        local source = kind == "music" and HRA.MUSIC_LIST or HRA.AMBIENCE_LIST
-        for id, path in source:gmatch("(%d+);([^\n]+)") do
-            if Matches(path, words) then
-                Add(tonumber(id), path)
-                if #results == MAX_ROWS then
-                    break
-                end
-            end
+        if music then
+            ListMusic(words, over, under)
+        else
+            ListAmbience(words)
         end
         status:SetText(string.format(HRA.L[#results == MAX_ROWS and "PICK_FIRST_X" or "PICK_FOUND_X"], #results))
     end

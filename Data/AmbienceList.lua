@@ -1,10 +1,10 @@
 local _, HRA = ...
 
--- Every ambience file the picker offers as id;path lines, paths under sound/
--- with the extension dropped. Made by make_lists.py, don't edit by hand. It's
--- one string so nothing walks it until somebody types in the search box. An id
--- is looked up as newline, id and semicolon. Lua drops the first newline of a
--- long string, so one goes back in front.
+-- Every ambience file the picker offers as id;path lines.
+-- Paths are under sound/ with the extension dropped. Made by make_lists.py,
+-- don't edit by hand. It's one string so nothing walks it until somebody types
+-- in the search box. An id is looked up as newline, id and semicolon. Lua drops
+-- the first newline of a long string, so one goes back in front.
 HRA.AMBIENCE_LIST = "\n"
     .. [[
 537320;ambience/wmoambience/ahnqirajinterirorfireflyroom

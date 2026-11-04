@@ -45,25 +45,36 @@ for _, pick in ipairs(HRA.QUICK_AMBIENCE) do
     quickKeys[pick.id] = pick.key
 end
 
--- The list's path for an id, nil when it isn't in there. This is also the
--- check on every id off the wire, so nobody can make a visitor play some other
+-- What pattern finds on an id's line, nil when it isn't in the list. This is also
+-- the check on every id off the wire, so nobody can make a visitor play some other
 -- file of the game.
-local function Find(list, id)
+local function Find(list, id, pattern)
     if type(id) ~= "number" then
         return
     end
     local _, stop = list:find("\n" .. id .. ";", 1, true)
     if stop then
-        return list:match("[^\n]+", stop + 1)
+        return list:match(pattern, stop + 1)
     end
 end
 
 function HRA.MusicPath(id)
-    return Find(HRA.MUSIC_LIST, id)
+    return Find(HRA.MUSIC_LIST, id, "^%d*;([^\n]+)")
+end
+
+-- A track's length in whole seconds, nil for an id that isn't in the list.
+function HRA.MusicLength(id)
+    local seconds = Find(HRA.MUSIC_LIST, id, "^(%d+);")
+    return tonumber(seconds)
+end
+
+-- 200 reads as 3:20.
+function HRA.SongTime(seconds)
+    return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
 end
 
 function HRA.AmbiencePath(id)
-    return Find(HRA.AMBIENCE_LIST, id)
+    return Find(HRA.AMBIENCE_LIST, id, "^[^\n]+")
 end
 
 -- "ambience/zoneambience/amb_dornogal_day_5658213" reads as "dornogal day".
