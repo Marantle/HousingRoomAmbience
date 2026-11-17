@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.1
+- Drops the 12.1.0 game version tag, since the game is on 12.1.5.
+
 ## 0.11.0
 - The strip shows how far into a track you are and how long it is, and the music picker shows each track's length.
 - Search the music picker by length. >70 finds tracks over 70 seconds and <30 finds tracks under 30 seconds. You can add words too, like tavern >70.
