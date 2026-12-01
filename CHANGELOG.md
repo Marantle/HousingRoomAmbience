@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.2
+- Marked as up to date for patch 12.1.7.
+
 ## 0.11.1
 - Drops the 12.1.0 game version tag, since the game is on 12.1.5.
 

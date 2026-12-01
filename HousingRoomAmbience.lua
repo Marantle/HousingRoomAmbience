@@ -1,6 +1,6 @@
 local ADDON, HRA = ...
 
-HRA.VERSION = "0.11.1"
+HRA.VERSION = "0.11.2"
 
 local DEFAULT_SETTINGS = {
     muteAll = false,
