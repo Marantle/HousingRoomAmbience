@@ -1,4 +1,4 @@
-# Housing Room Ambience
+# Chamberlain's Room Ambience
 
 Ambience and music for each room of your house. A blacksmith's hammer in the
 workshop, waves in the bedroom, a crowd in the great hall. Your group or your

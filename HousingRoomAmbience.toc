@@ -1,9 +1,9 @@
 ## Interface: 120105, 120107
-## Title: Housing Room Ambience
+## Title: Chamberlain's Room Ambience
 ## Notes: Ambience and a music playlist for each room of your house, picked by you and heard by your group or guild when they visit.
 ## Category-enUS: Housing
 ## Category: Housing
-## Version: 0.11.2
+## Version: 0.12.0
 ## Author: Rothirr
 ## X-Curse-Project-ID: 1716892
 ## SavedVariables: HousingRoomAmbienceDB

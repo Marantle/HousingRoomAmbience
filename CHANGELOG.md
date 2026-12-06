@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.0
+- The addon is now called Chamberlain's Room Ambience. Your rooms, settings and /ramb stay the same.
+
 ## 0.11.2
 - Marked as up to date for patch 12.1.7.
 
