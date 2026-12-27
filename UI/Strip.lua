@@ -210,13 +210,27 @@ local function HouseName(h)
     return h and h.owner and string.format(HRA.L["STRIP_HOUSE_X"], h.owner) or HRA.L["STRIP_HOUSE"]
 end
 
+-- What keeps the strip away while it's switched on, as the line to print, or
+-- nil when it's up.
+local function WhyAway()
+    if HRA.quiet then
+        return "SLASH_STRIP_QUIET"
+    elseif not HRA.house then
+        return "SLASH_STRIP_NO_HOUSE"
+    end
+    local h = HRA.GetHouse(HRA.house)
+    if not (HRA.isOwner or h and (h.default or next(h.rooms))) then
+        return "SLASH_STRIP_NO_SOUNDS"
+    end
+end
+
 -- The slash command and the minimap button.
 function HRA.ToggleStrip()
     local s = HousingRoomAmbienceDB.settings
     s.stripHidden = not s.stripHidden
     HRA.RefreshStrip()
     HRA.RefreshSettings()
-    HRA.Print(HRA.L[s.stripHidden and "SLASH_STRIP_HIDDEN" or "SLASH_STRIP_SHOWN"])
+    HRA.Print(HRA.L[s.stripHidden and "SLASH_STRIP_HIDDEN" or WhyAway() or "SLASH_STRIP_SHOWN"])
 end
 
 -- Text takes its colour, an icon a tint. A font string has SetVertexColor
@@ -233,8 +247,7 @@ end
 function HRA.RefreshStrip()
     local h = HRA.GetHouse(HRA.house)
     local s = HousingRoomAmbienceDB.settings
-    local hasSounds = h and (h.default or next(h.rooms))
-    if HRA.quiet or s.stripHidden or not HRA.house or not (hasSounds or HRA.isOwner) then
+    if s.stripHidden or WhyAway() then
         strip:Hide()
         PlayMeter(false)
         return

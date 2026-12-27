@@ -4,7 +4,7 @@ local W, PAD, ROW_H = 400, 14, 22
 local INNER = W - 2 * PAD
 
 local win = CreateFrame("Frame", "HousingRoomAmbienceSettings", UIParent, "BackdropTemplate")
-win:SetSize(W, 520)
+win:SetSize(W, 582)
 win:SetFrameStrata("DIALOG")
 win:SetClampedToScreen(true)
 win:Hide()
@@ -55,6 +55,7 @@ end
 SwitchRow("SET_SHARE_GROUP", "SET_HINT_SHARE_GROUP", "shareGroup", HRA.ShareChanged)
 SwitchRow("SET_SHARE_GUILD", "SET_HINT_SHARE_GUILD", "shareGuild", HRA.ShareChanged)
 SwitchRow("SET_MUTE_ALL", "SET_HINT_MUTE_ALL", "muteAll", HRA.Refresh)
+SwitchRow("SET_MY_SONGS", "SET_HINT_MY_SONGS", "mySongs", HRA.Refresh)
 SwitchRow("SET_HIDE_STRIP", "SET_HINT_HIDE_STRIP", "stripHidden", HRA.RefreshStrip)
 SwitchRow("SET_HIDE_MINIMAP", "SET_HINT_HIDE_MINIMAP", "minimapHidden", HRA.ApplyMinimapButton)
 

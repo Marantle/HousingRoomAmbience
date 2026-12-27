@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your own music in Chamberlain</title>
+<style>
+body { margin: 0; background: #14110c; color: #e8e0d0; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 700px; margin: 0 auto; padding: 32px 20px 60px; }
+h1 { color: #e6c35c; font-size: 28px; margin: 0 0 8px; }
+h2 { color: #e6c35c; font-size: 20px; margin: 36px 0 8px; }
+h3 { font-size: 16px; margin: 20px 0 4px; }
+h3 + p { margin-top: 0; }
+a { color: #e6c35c; }
+li { margin: 6px 0; }
+code { background: #1f1a12; padding: 1px 6px; border-radius: 3px; overflow-wrap: anywhere; }
+img { display: block; max-width: 100%; height: auto; margin: 10px 0; border: 1px solid #3a3222; border-radius: 4px; }
+pre { background: #1f1a12; padding: 10px 12px; border-radius: 4px; overflow-x: auto; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Your own music in your house</h1>
+<p>Chamberlain and Chamberlain's Room Ambience can play your own mp3 and ogg files in your house. Only you hear them. Visitors don't have the files, so they hear the public sounds you picked.</p>
+<p>The songs live in a folder of their own called <code>ChamberlainMyMusic</code>, next to your other addons. An update never touches it. Both addons read the same folder, so you add a song once.</p>
+
+<h2>Add your songs</h2>
+<ol>
+<li>Open <a href="Make%20my%20zip.html">Make my zip.html</a>, or the same page online at <a href="https://houses.rothirr.com/music">houses.rothirr.com/music</a>. Your songs stay on your computer with both.</li>
+<li>Click Pick a folder and choose the folder with your music.</li>
+<li>Each folder with songs in it becomes a pack with that folder's name, so Music with Deltarune and Scooter inside gives you two. The game puts the pack's name in front of its songs. Change the name if you like.</li>
+<li>Untick the songs you don't want, then click Make the zip.</li>
+<li>Unpack the zip into your <code>AddOns</code> folder. The page shows you where that is.</li>
+<li>Type <code>/reload</code> in the game.</li>
+</ol>
+<p>This is how it looks once the zip is unpacked. <code>ChamberlainMyMusic</code> sits next to your other addons.</p>
+<img src="addons-folder.png" width="890" height="255" alt="An AddOns folder in Windows with ChamberlainMyMusic next to the Chamberlain folder">
+
+<h2>What the page does</h2>
+<p>The page copies your songs into a zip and adds one small text file called <code>Songs.lua</code>. The game can't look inside a folder by itself, so that file tells the addon which songs are there. Your own files stay as they are. In the zip it looks like this:</p>
+<pre>ChamberlainMyMusic
+    Songs.lua
+    tavern.mp3
+    rain.ogg
+</pre>
+<p><code>Songs.lua</code> has one line for each song, with its file name, the name you see in the game, its pack and its length in seconds. You can open it in Notepad to check.</p>
+<pre>{ file = "tavern.mp3", name = "Tavern", pack = "Inns", length = 205 },
+</pre>
+
+<h2>Pick the songs in the game</h2>
+<p>In Chamberlain, edit a room and open its Sound tab. Click Custom next to the ambience, the music or the entry sound. For a floor or the yard, use the sound buttons under the house map. The House panel has the ones for the whole house and the arrival sound.</p>
+<img src="sound-tab.png" width="1051" height="625" alt="The Sound tab of a room in Chamberlain with a Custom button next to the ambience, the music and the entry sound">
+<p>In Room Ambience, type <code>/ramb</code> and click Custom over the ambience or the music.</p>
+<p>Click a song to hear it, then click the button at the bottom to use it. If you're editing a room in Chamberlain, save the room after that.</p>
+<img src="my-sounds.png" width="528" height="566" alt="The My sounds window with a list of songs from a pack called Deltarune">
+<p>Right-click a song to change its name. Type a pack's name in the search box to see only that pack. An ambience plays over and over, so pick a file that sounds right when it starts again.</p>
+
+<h2>Add more songs later</h2>
+<p>Click Save this list for next time on the page and it remembers your folders, pack names and ticks. Next time, there's a button for each folder at the top. Click them one at a time, since the browser asks about each one. The online page and the one in this folder each keep their own list. In Firefox and Safari you have to pick the folders again.</p>
+<p>Make a new zip with only the new songs and unpack it in the same place. The old ones stay. After each zip, type <code>/reload</code> before you unpack the next one, or the game misses the first zip's songs. If you start using the second addon later, make one zip with all your songs, since it only knows the newest list.</p>
+
+<h2>When something is off</h2>
+<h3>The song is on the list but stays silent</h3>
+<p>Check that music, ambience and effects are on in the game's sound options and that the file plays in a normal music player.</p>
+<h3>My list is empty in the game</h3>
+<p>Look in your <code>AddOns</code> folder. <code>ChamberlainMyMusic</code> has to be right in it, with <code>Songs.lua</code> inside. Some unpackers make an extra folder around it, so you get ChamberlainMyMusic inside another ChamberlainMyMusic. Move the inner one out.</p>
+<h3>A song can't go in a playlist, or the playlist stays on it</h3>
+<p>Its length is missing. Right-click it in the game and type the length, like 3:25.</p>
+<h3>I deleted a song</h3>
+<p>The rooms that had it play the public sound again. To take it off the list too, right-click it in the game.</p>
+<h3>A file has a new name</h3>
+<p>Letters like ä and é become a and e in file names, since the game may not find the file otherwise. The name you see in the game keeps them.</p>
+<h3>My files are m4a, wma or flac</h3>
+<p>The game can't play those. Convert them to mp3 or ogg first.</p>
+</main>
+</body>
+</html>

@@ -52,7 +52,7 @@ local function WarnIfMuted(channel)
 end
 
 local function Start(slot)
-    local willPlay, handle = PlaySoundFile(slot.file, slot.channel)
+    local willPlay, handle = PlaySoundFile(HRA.SoundFile(slot.file), slot.channel)
     -- nil when the client refuses (channel off), so nothing keeps asking
     slot.handle = willPlay and handle or nil
     slot.started = GetTime()
@@ -109,8 +109,10 @@ local function PlayTrack()
         if paused or stopped or file == HRA.SILENCE then
             PlayMusic(HRA.SILENCE)
         else
-            PlayMusic(file)
-            track.started, track.length = GetTime(), HRA.MusicLength(file)
+            PlayMusic(HRA.SoundFile(file))
+            -- a song of your own with no length repeats until it's skipped
+            track.length = HRA.MusicLength(file)
+            track.started = track.length and GetTime()
             WarnIfMuted("Music")
         end
     elseif musicOurs then
@@ -119,6 +121,13 @@ local function PlayTrack()
     end
     HRA.RefreshStrip()
     HRA.RefreshRoomWindow()
+end
+
+-- One of your own songs got a new length, and the one playing goes by it.
+function HRA.MySongRetimed(file)
+    if CurrentTrack() == file then
+        PlayTrack()
+    end
 end
 
 -- Fisher-Yates over 1..n, with first moved to the front so switching shuffle
@@ -154,11 +163,12 @@ local function BuildOrder(first)
 end
 
 -- A saved or shared list can still hold a track that's gone from the music list,
--- which the game can't play. With none left the housing music stays on.
+-- which the game can't play, or a file of your own that's gone. With none left the
+-- housing music stays on.
 local function Playable(ids)
     local kept = {}
     for _, id in ipairs(ids) do
-        if HRA.MusicLength(id) then
+        if type(id) == "string" and HRA.MySongPlays(id) or type(id) == "number" and HRA.MusicLength(id) then
             kept[#kept + 1] = id
         end
     end
@@ -216,8 +226,8 @@ function HRA.ToggleMusic()
     PlayTrack()
 end
 
--- The room's sounds after the mutes: an ambience file id and a list of music
--- file ids, nil for none. Called on every room change and edit.
+-- The room's sounds after the mutes: an ambience and a list of tracks, file ids
+-- or your own file names, nil for none. Called on every room change and edit.
 function HRA.SetSounds(ambienceID, trackIDs)
     if ambienceID ~= ambience.file then
         Halt(ambience)

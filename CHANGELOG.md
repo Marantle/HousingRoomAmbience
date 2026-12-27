@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.0
+- You can play your own mp3 and ogg files in your house. The sounds window has a
+  Public and a Custom button over the ambience and over the music, for a room, the
+  yard or the whole house. Only you hear them. Visitors hear the public sounds,
+  and nothing about your songs is ever sent.
+- The songs live in a ChamberlainMyMusic folder next to your other addons, so an
+  update never removes them. Chamberlain reads the same folder. The new
+  MusicTools folder inside HousingRoomAmbience has a tutorial and a page that
+  packs your songs into a zip.
+- Name your packs on the page, one per folder. The game puts the pack's
+  name in front of its songs, and a search for the name finds them all.
+- Right-click a song on your list to rename it, set its length or take it off.
+- Turn off Play my own songs in the settings to hear what your visitors hear.
+- If you delete a song's file, the public sound plays in its place.
+- When you turn the strip on somewhere it can't show, the chat line says why.
+
 ## 0.12.1
 - Marked for patch 12.1.7 only. Patch 12.1.5 is no longer listed.
 

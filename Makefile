@@ -11,9 +11,14 @@ CURSE_PROJECT  := 1716892
 # references, drop CRLF, and turn backslash paths into forward slashes (\134 is
 # octal for backslash).
 SRC_LUA        := $(shell grep -vE '^[[:space:]]*\#' $(ADDON).toc | grep -iE '\.lua[[:space:]]*$$' | tr -d '\r' | tr '\134' '/')
+# A ..\ line is the player's own song list next door, which isn't ours to ship.
+SRC_LUA        := $(filter-out ../%,$(SRC_LUA))
 # the .toc doesn't list image files. Art/ is the CurseForge logo and stays out
 # of the zip.
 SRC_FILES      := $(SRC_LUA) $(ADDON).toc Media/Logo.png $(wildcard Media/*.svg)
+# The page that makes that list and its tutorial. File names with spaces don't
+# work in a make list, so the folder is copied whole.
+TOOLS_DIR      := MusicTools
 DIST_FILES     := $(SRC_FILES)
 # Data/ stays out of lint and format, make_lists.py writes it
 SRC_DIRS       := $(ADDON).lua Core UI
@@ -47,6 +52,7 @@ package: clean
 	@echo "Packaging $(ADDON) v$(VERSION)..."
 	@mkdir -p dist/$(ADDON)
 	@cp --parents $(SRC_FILES) dist/$(ADDON)/
+	@cp -r $(TOOLS_DIR) dist/$(ADDON)/
 	@pwsh -NoProfile -Command "Compress-Archive -Path 'dist/$(ADDON)' -DestinationPath '$(ADDON)-$(VERSION).zip'"
 	@rm -rf dist
 	@echo "Built $(ADDON)-$(VERSION).zip"
@@ -55,6 +61,7 @@ package-min: clean
 	@echo "Packaging $(ADDON) v$(VERSION) (minified)..."
 	@mkdir -p dist/$(ADDON)
 	@python minify.py dist/$(ADDON) $(DIST_FILES)
+	@cp -r $(TOOLS_DIR) dist/$(ADDON)/
 	@pwsh -NoProfile -Command "Compress-Archive -Path 'dist/$(ADDON)' -DestinationPath '$(ADDON)-$(VERSION)-min.zip'"
 	@rm -rf dist
 	@echo "Built $(ADDON)-$(VERSION)-min.zip"

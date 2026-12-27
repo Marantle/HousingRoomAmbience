@@ -19,6 +19,10 @@ The strip at the bottom of the screen shows what's playing. Left click the
 speaker to mute the house you're in. Right click it for a menu that mutes
 every house, opens the settings or blocks a house.
 
+Custom in the sounds window plays your own mp3 and ogg files over the public
+sounds. Only you hear them and they're never sent. `MusicTools/Tutorial.html`
+shows how to add songs.
+
 Sharing is off until you turn it on with Share with my group or Share with my
 guild in the settings. Sounds go out when somebody walks into a house or joins
 your group, and when the owner changes a room. Nobody sees a popup or a chat

@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make my zip</title>
+<style>
+body { margin: 0; background: #14110c; color: #e8e0d0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+h1 { color: #e6c35c; font-size: 26px; margin: 0 0 8px; }
+h2 { color: #e6c35c; font-size: 18px; margin: 32px 0 8px; }
+a { color: #e6c35c; }
+button { font: inherit; color: #14110c; background: #e6c35c; border: 0; border-radius: 4px; padding: 8px 16px; cursor: pointer; }
+button:disabled { background: #5c5442; cursor: default; }
+button.small { padding: 2px 10px; font-size: 14px; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#drop { border: 2px dashed #6b5a2c; border-radius: 6px; padding: 28px; text-align: center; }
+#drop.over { background: #241d10; border-color: #e6c35c; }
+#folders { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+#songs { max-height: 420px; overflow: auto; margin: 12px 0; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 3px 6px; border-bottom: 1px solid #2c261a; }
+td:last-child { text-align: right; color: #a89d86; white-space: nowrap; }
+input[type=number] { width: 70px; font: inherit; color: inherit; background: #1f1a12; border: 1px solid #3a3222; border-radius: 3px; padding: 2px 6px; }
+.pack td { background: #2a2212; border-top: 8px solid #14110c; padding: 8px 6px; }
+.pack td:last-child { color: #e6c35c; }
+.pack div { display: flex; align-items: center; gap: 8px; }
+.pack label { display: flex; align-items: center; gap: 8px; flex: 1; color: #e6c35c; font-weight: 600; white-space: nowrap; }
+.pack input[type=text] { border-color: #8a7434; }
+.song td:nth-child(2) { padding-left: 44px; }
+td input[type=text] { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: #1f1a12; border: 1px solid #3a3222; border-radius: 3px; padding: 3px 6px; }
+.path { display: block; background: #1f1a12; padding: 8px 10px; border-radius: 4px; margin: 6px 0; overflow-wrap: anywhere; }
+.muted { color: #a89d86; }
+.warn { color: #ffb37a; }
+[hidden] { display: none; }
+img { display: block; max-width: 100%; height: auto; margin: 10px 0; border: 1px solid #3a3222; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Make my zip</h1>
+<p>This page packs your mp3 and ogg files into a small addon that Chamberlain and Chamberlain's Room Ambience read. It works without the internet and your songs stay on this computer. Not sure where to start? Read <a href="Tutorial.html">the tutorial</a>.</p>
+
+<h2>1. Pick your songs</h2>
+<div id="drop">
+  <p>Drop songs or a whole folder here, or</p>
+  <button id="pick">Pick a folder</button>
+  <input id="fallback" type="file" webkitdirectory multiple hidden>
+  <p class="muted">Folders inside it count too. Your browser may ask if the page can see the files.</p>
+</div>
+<div id="saved" hidden>
+<p>Your saved folders. Open them one at a time, since the browser asks about each one.</p>
+<div id="folders"></div>
+<button class="small" id="forget">Forget my saved folders</button>
+</div>
+<p id="reading" role="status"></p>
+
+<section id="step2" hidden>
+<h2>2. Check the list</h2>
+<p>Each folder with songs in it is a pack, also the ones inside the folder you picked. The game puts the pack's name in front of every song in it, like Boss fights - Final round. The arrow hides or shows the songs. Untick what you don't want, and change a song's name if you like.</p>
+<button class="small" id="all">Tick all</button> <button class="small" id="none">Untick all</button>
+<p><label>Untick songs shorter than <input type="number" id="shortest" min="1" value="30"> seconds</label> <button class="small" id="short">Untick</button></p>
+<div id="songs"><table><tbody id="rows"></tbody></table></div>
+<p id="total"></p>
+<button id="make">Make the zip</button>
+<p id="making" role="status"></p>
+<p><button class="small" id="save">Save this list for next time</button> <span class="muted" id="saving" role="status">Your browser remembers the folders, pack names, ticks and song names.</span></p>
+</section>
+
+<section id="step3" hidden>
+<h2>3. Unpack it in your AddOns folder</h2>
+<p>Unpack ChamberlainMyMusic.zip into the folder below. Say yes if Windows asks about replacing files. Songs from an earlier zip stay where they are.</p>
+<span class="path" id="path"></span>
+<button class="small" id="copy">Copy the path</button>
+<p>You should now have a ChamberlainMyMusic folder right next to your other addons, with Songs.lua and your songs in it.</p>
+<img src="addons-folder.png" width="890" height="255" alt="An AddOns folder in Windows with ChamberlainMyMusic next to the Chamberlain folder">
+<p>Then type /reload in the game.</p>
+
+<h2>4. Pick a song in the game</h2>
+<p>In Chamberlain, edit a room and open its Sound tab. Click Custom next to the sound you want to change. In Room Ambience, type /ramb and click Custom there.</p>
+<img src="sound-tab.png" width="1051" height="625" alt="The Sound tab of a room in Chamberlain with a Custom button next to the ambience, the music and the entry sound">
+<p>Click a song to hear it, then click the button at the bottom to use it. In Chamberlain, save the room after that.</p>
+<img src="my-sounds.png" width="528" height="566" alt="The My sounds window with a list of songs from a pack called Deltarune">
+</section>
+</main>
+
+<script>
+const FOLDER = "ChamberlainMyMusic/";
+const BIG = 1024 ** 3;
+const ZIP_MAX = 0xffffffff - 0x1000000; // a plain zip stops at 4 GB
+const $ = (id) => document.getElementById(id);
+const songs = []; // { file, name, seconds, on, pack }
+const packs = []; // { name, folder, handle, folded }, one per folder with songs in it
+
+// ── Reading a song ──────────────────────────────────────────────────
+
+const bytesOf = async (blob, from, to) => new Uint8Array(await blob.slice(from, to).arrayBuffer());
+const view = (bytes) => new DataView(bytes.buffer);
+const latin = (bytes) => new TextDecoder("latin1").decode(bytes);
+const syncsafe = (b, i) => (b[i] << 21) | (b[i + 1] << 14) | (b[i + 2] << 7) | b[i + 3];
+
+function id3Text(bytes) {
+  const charset = ["windows-1252", "utf-16le", "utf-16be", "utf-8"][bytes[0]] || "utf-8";
+  const swapped = bytes[0] === 1 && bytes[1] === 0xfe;
+  return new TextDecoder(swapped ? "utf-16be" : charset).decode(bytes.subarray(1)).split("\0")[0].trim();
+}
+
+// The title frame of an ID3v2 tag. Walks frame by frame, since a cover picture
+// of a few megabytes can come first.
+async function mp3Title(file) {
+  const head = await bytesOf(file, 0, 14);
+  if (head.length < 14 || latin(head.subarray(0, 3)) !== "ID3") return "";
+  const version = head[3];
+  const end = 10 + syncsafe(head, 6);
+  let at = 10;
+  if (head[5] & 0x40) at += version === 4 ? syncsafe(head, 10) : view(head).getUint32(10) + 4;
+  const old = version === 2;
+  const headSize = old ? 6 : 10;
+  while (at + headSize < end) {
+    const frame = await bytesOf(file, at, at + headSize);
+    if (frame.length < headSize || !frame[0]) return "";
+    const id = latin(frame.subarray(0, old ? 3 : 4));
+    const size = old ? (frame[3] << 16) | (frame[4] << 8) | frame[5]
+      : version === 4 ? syncsafe(frame, 4) : view(frame).getUint32(4);
+    at += headSize;
+    if (id === "TIT2" || id === "TT2") return id3Text(await bytesOf(file, at, at + size));
+    at += size;
+  }
+  return "";
+}
+
+function mp3Seconds(file) {
+  return new Promise((resolve) => {
+    const audio = new Audio();
+    const url = URL.createObjectURL(file);
+    const done = () => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      resolve(isFinite(audio.duration) ? audio.duration : 0);
+    };
+    const timer = setTimeout(done, 10000);
+    audio.preload = "metadata";
+    audio.onloadedmetadata = audio.onerror = done;
+    audio.src = url;
+  });
+}
+
+// Safari can't open an ogg, so this one is read by hand. The last page counts
+// the samples and the first one says how many there are to a second.
+async function oggInfo(file) {
+  const head = await bytesOf(file, 0, 65536);
+  const tail = await bytesOf(file, Math.max(0, file.size - 65536), file.size);
+  const text = latin(head);
+  const at = text.indexOf("\x01vorbis");
+  const last = latin(tail).lastIndexOf("OggS");
+  let seconds = 0, title = "";
+  if (at >= 0 && last >= 0) {
+    seconds = Number(view(tail).getBigInt64(last + 6, true)) / view(head).getUint32(at + 12, true);
+  }
+  const tag = text.toUpperCase().indexOf("TITLE=");
+  if (tag >= 4) {
+    const size = view(head).getUint32(tag - 4, true);
+    if (tag + size <= head.length) title = new TextDecoder().decode(head.subarray(tag + 6, tag + size)).trim();
+  }
+  return { title, seconds };
+}
+
+async function readSong(file) {
+  const base = file.name.replace(/\.\w+$/, "");
+  const info = /\.ogg$/i.test(file.name) ? await oggInfo(file)
+    : { title: await mp3Title(file), seconds: await mp3Seconds(file) };
+  return { file, name: info.title || base, seconds: Math.round(info.seconds), on: true };
+}
+
+// ── The zip ─────────────────────────────────────────────────────────
+
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+  return n;
+});
+
+async function crc32(blob) {
+  let crc = -1;
+  for (let at = 0; at < blob.size; at += 4 << 20) {
+    for (const byte of await bytesOf(blob, at, at + (4 << 20))) {
+      crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+    }
+  }
+  return ~crc >>> 0;
+}
+
+function record(size, fields, name) {
+  const out = new Uint8Array(size + name.length);
+  const v = view(out);
+  for (const [at, bytes, value] of fields) bytes === 2 ? v.setUint16(at, value, true) : v.setUint32(at, value, true);
+  out.set(name, size);
+  return out;
+}
+
+// entries are { path, blob }. Nothing gets compressed since songs already are.
+// The browser puts the files in straight from the disk.
+async function makeZip(entries, onEntry) {
+  const parts = [], central = [];
+  const now = new Date();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const day = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  let offset = 0;
+  for (const [i, { path, blob }] of entries.entries()) {
+    onEntry(i);
+    const name = new TextEncoder().encode(path);
+    const crc = await crc32(blob);
+    const shared = (at) => [
+      [at, 2, 20], [at + 2, 2, 0x800], [at + 6, 2, time], [at + 8, 2, day],
+      [at + 10, 4, crc], [at + 14, 4, blob.size], [at + 18, 4, blob.size], [at + 22, 2, name.length],
+    ];
+    const local = record(30, [[0, 4, 0x04034b50], ...shared(4)], name);
+    central.push(record(46, [[0, 4, 0x02014b50], [4, 2, 20], ...shared(6), [42, 4, offset]], name));
+    parts.push(local, blob);
+    offset += local.length + blob.size;
+  }
+  const size = central.reduce((sum, c) => sum + c.length, 0);
+  const n = entries.length;
+  const end = record(22, [[0, 4, 0x06054b50], [8, 2, n], [10, 2, n], [12, 4, size], [16, 4, offset]], []);
+  return new Blob([...parts, ...central, end], { type: "application/zip" });
+}
+
+// The game can't be trusted with letters like ä in a path, so files get plain
+// names. The size keeps two apart that would end up the same.
+function safeName(file, taken) {
+  const [, base, ext] = file.name.match(/^(.*)(\.\w+)$/);
+  const plain = base.normalize("NFD").replace(/\p{Mn}/gu, "");
+  let safe = plain.replace(/[^\x20-\x7e]|[\\/:*?"<>|]/g, "_");
+  if (safe !== plain || taken.has((safe + ext).toLowerCase())) safe += ` (${file.size})`;
+  const name = safe + ext.toLowerCase();
+  if (taken.has(name.toLowerCase())) return null; // same name and size, so the same song twice
+  taken.add(name.toLowerCase());
+  return name;
+}
+
+const luaString = (text) => `"${text.replace(/[\x00-\x1f|]/g, "").replace(/[\\"]/g, "\\$&")}"`;
+
+function songsLua(list, made) {
+  const lines = list.map(({ path, name, pack, seconds }) =>
+    `    { file = ${luaString(path)}, name = ${luaString(name)}, pack = ${luaString(pack)}${seconds > 0 ? `, length = ${seconds}` : ""} },\n`);
+  return `local _, CH = ...\n\nCH.mySongList = {\n    made = ${made},\n${lines.join("")}}\n`;
+}
+
+async function pack(picked, made, onEntry) {
+  const taken = new Set();
+  const list = [];
+  for (const { file, name, pack, seconds } of picked) {
+    const path = safeName(file, taken);
+    if (path) list.push({ file, path, name: name.trim() || path.replace(/\.\w+$/, ""), pack: pack.name.trim(), seconds });
+  }
+  const entries = list.map(({ path, file }) => ({ path: FOLDER + path, blob: file }));
+  entries.push({ path: FOLDER + "Songs.lua", blob: new Blob([songsLua(list, made)]) });
+  return makeZip(entries, onEntry);
+}
+
+// ── The saved list ──────────────────────────────────────────────────
+
+// Kept in the browser's own database, since only that can hold a folder's
+// handle. Without a handle (Firefox and Safari have none) the folder has to be
+// picked again, and its names and ticks come back then.
+let saved = null; // { packs: [{ name, folder, handle, songs: { key: { name, on } } }] }, handle of the folder picked
+let folders = []; // { name, handle, again }, one per folder picked back then
+
+const songKey = (file) => file.name + "|" + file.size;
+
+function database(mode, use) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("chamberlain-my-music", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("lists");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const change = open.result.transaction("lists", mode);
+      const request = use(change.objectStore("lists"));
+      change.oncomplete = () => { open.result.close(); resolve(request.result); };
+      change.onabort = () => { open.result.close(); reject(change.error); };
+    };
+  });
+}
+
+async function saveList() {
+  const now = packs.map((pack) => ({
+    name: pack.name, folder: pack.folder, handle: pack.handle,
+    songs: Object.fromEntries(songs.filter((s) => s.pack === pack).map((s) => [songKey(s.file), { name: s.name, on: s.on }])),
+  }));
+  // the saved ones you didn't open this time stay saved
+  const unopened = saved ? saved.packs.filter((old) => !now.some((p) => p.folder === old.folder)) : [];
+  const list = { packs: [...now, ...unopened] };
+  await database("readwrite", (store) => store.put(list, "last"));
+  useSaved(list);
+}
+
+function useSaved(list) {
+  saved = list;
+  const found = new Map();
+  for (const { folder, handle } of list ? list.packs : []) {
+    const name = folder.split("/")[0];
+    // songs dropped in without a folder have nothing to open
+    if (name) found.set(handle || name, { name, handle, again: !handle });
+  }
+  folders = [...found.values()];
+  showSaved();
+}
+
+function showSaved() {
+  $("saved").hidden = !saved;
+  $("folders").replaceChildren(...folders.map((folder) => {
+    const button = document.createElement("button");
+    button.textContent = folder.again ? `Pick ${folder.name} again` : `Open ${folder.name}`;
+    button.onclick = () => openSaved(folder);
+    return button;
+  }));
+}
+
+async function openSaved(folder) {
+  if (folder.again) return pickFolder(folder.handle);
+  $("reading").textContent = `Opening ${folder.name}...`;
+  try {
+    if (await folder.handle.requestPermission({ mode: "read" }) !== "granted") throw new Error("not allowed");
+    await addFiles(await filesInHandle(folder.handle), folder.handle);
+  } catch {
+    // refused, or moved since
+    folder.again = true;
+    showSaved();
+    $("reading").textContent = `Your browser didn't open ${folder.name}. Click its button to pick the folder yourself. Its names and ticks come back.`;
+  }
+}
+
+// ── The page ────────────────────────────────────────────────────────
+
+const ticked = () => songs.filter((s) => s.on);
+const clock = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "no length");
+
+function showTotal() {
+  packs.forEach((p) => p.showCount());
+  const list = ticked();
+  const size = list.reduce((sum, s) => sum + s.file.size, 0);
+  const tooBig = size > ZIP_MAX;
+  let text = `${list.length} ${list.length === 1 ? "song" : "songs"}, ${(size / 1024 ** 2).toFixed(0)} MB.`;
+  if (tooBig) text += " A zip can't hold more than 4 GB. Untick some. Once the first zip's songs show up in the game, make a second one with the rest.";
+  else if (size > BIG) text += " That's a lot, so the zip will take a while.";
+  $("total").textContent = text;
+  $("total").className = size > BIG ? "warn" : "";
+  $("make").disabled = !list.length || tooBig;
+}
+
+function textBox(value, label, onInput) {
+  const box = document.createElement("input");
+  box.type = "text";
+  box.maxLength = 60;
+  box.value = value;
+  box.ariaLabel = label;
+  box.oninput = () => onInput(box.value);
+  return box;
+}
+
+// The bar over a pack's songs, with a tick for the lot, an arrow that folds them
+// away and the name.
+function addPackRow(pack, list) {
+  const row = $("rows").insertRow();
+  row.className = "pack";
+  const tick = document.createElement("input");
+  tick.type = "checkbox";
+  tick.ariaLabel = "Tick the whole pack";
+  tick.onchange = () => { list.forEach((s) => { s.on = tick.checked; }); showSongs(); };
+  row.insertCell().append(tick);
+
+  const fold = document.createElement("button");
+  fold.className = "small";
+  const label = document.createElement("label");
+  label.append("Pack name", textBox(pack.name, "Pack name", (text) => { pack.name = text; }));
+  const bar = document.createElement("div");
+  bar.append(fold, label);
+  const cell = row.insertCell();
+  cell.style.width = "100%";
+  cell.append(bar);
+  const count = row.insertCell();
+
+  const rows = list.map(addRow);
+  const showFold = () => {
+    fold.textContent = pack.folded ? "\u25b6" : "\u25bc";
+    fold.ariaLabel = pack.folded ? "Show the songs" : "Hide the songs";
+    fold.ariaExpanded = !pack.folded;
+    rows.forEach((r) => { r.hidden = pack.folded; });
+  };
+  fold.onclick = () => { pack.folded = !pack.folded; showFold(); };
+  showFold();
+  pack.showCount = () => {
+    const on = list.filter((s) => s.on).length;
+    tick.checked = on === list.length;
+    tick.indeterminate = on > 0 && on < list.length;
+    count.textContent = `${on} of ${list.length} ticked`;
+  };
+}
+
+function addRow(song) {
+  const row = $("rows").insertRow();
+  row.className = "song";
+  const tick = document.createElement("input");
+  tick.type = "checkbox";
+  tick.checked = song.on;
+  tick.ariaLabel = "Pack " + song.name;
+  tick.onchange = () => { song.on = tick.checked; showTotal(); };
+  const name = textBox(song.name, "Name of " + song.file.name, (text) => { song.name = text; });
+  row.insertCell().append(tick);
+  const cell = row.insertCell();
+  cell.style.width = "100%";
+  cell.append(name);
+  row.insertCell().textContent = clock(song.seconds);
+  return row;
+}
+
+function showSongs() {
+  $("rows").replaceChildren();
+  for (const pack of packs) addPackRow(pack, songs.filter((s) => s.pack === pack));
+  showTotal();
+}
+
+// found is a list of { file, dir }, dir being the folder it's in, from the picked
+// one down, like "Music/Scooter". Each of those is a pack.
+async function addFiles(found, handle) {
+  const known = new Set(songs.map((s) => songKey(s.file)));
+  found = found.filter(({ file: f }) => /\.(mp3|ogg)$/i.test(f.name) && !f.name.startsWith("._") && !known.has(songKey(f)));
+  const added = new Map();
+  $("pick").disabled = true;
+  for (const [i, { file, dir }] of found.entries()) {
+    $("reading").textContent = `Reading ${i + 1} of ${found.length}: ${file.name}`;
+    const old = saved?.packs.find((p) => p.folder === dir);
+    if (!added.has(dir)) {
+      added.set(dir, { name: old ? old.name : dir.split("/").pop(), folder: dir, handle, folded: true });
+    }
+    let song;
+    try {
+      song = await readSong(file);
+    } catch {
+      song = { file, name: file.name.replace(/\.\w+$/, ""), seconds: 0, on: true };
+    }
+    songs.push({ ...song, ...old?.songs[songKey(file)], pack: added.get(dir) });
+  }
+  $("pick").disabled = false;
+  $("reading").textContent = found.length ? `Added ${found.length}.` : "No new mp3 or ogg files in there.";
+  if (added.size) {
+    // one new pack opens and the rest fold up, or its name is a long scroll away
+    packs.forEach((p) => { p.folded = true; });
+    packs.push(...added.values());
+    if (added.size === 1) packs.at(-1).folded = false;
+  }
+  songs.sort((a, b) => a.name.localeCompare(b.name));
+  $("step2").hidden = !songs.length;
+  showSongs();
+}
+
+async function filesInHandle(folder, dir = folder.name) {
+  const out = [];
+  for await (const entry of folder.values()) {
+    if (entry.kind === "directory") out.push(...await filesInHandle(entry, `${dir}/${entry.name}`));
+    else out.push({ file: await entry.getFile(), dir });
+  }
+  return out;
+}
+
+async function filesInEntry(entry) {
+  if (entry.isFile) {
+    const file = await new Promise((ok, fail) => entry.file(ok, fail));
+    return [{ file, dir: entry.fullPath.split("/").slice(1, -1).join("/") }];
+  }
+  const reader = entry.createReader();
+  const out = [];
+  // hands back a hundred at a time
+  for (;;) {
+    const batch = await new Promise((ok, fail) => reader.readEntries(ok, fail));
+    if (!batch.length) return out;
+    for (const e of batch) out.push(...await filesInEntry(e));
+  }
+}
+
+// AddOns as this very page's address has it, when it's opened from in there.
+function addonsPath() {
+  const path = decodeURIComponent(location.pathname);
+  const at = path.toLowerCase().lastIndexOf("/addons/");
+  if (location.protocol !== "file:" || at < 0) return "";
+  const dir = path.slice(0, at + 7);
+  return /^\/[a-z]:/i.test(dir) ? dir.slice(1).replaceAll("/", "\\") : dir;
+}
+
+async function pickFolder(startIn = "music") {
+  if (!window.showDirectoryPicker) return $("fallback").click();
+  let dir;
+  try {
+    dir = await showDirectoryPicker({ startIn });
+  } catch (e) {
+    // AbortError is the player closing the window
+    if (e.name !== "AbortError") $("fallback").click();
+    return;
+  }
+  $("reading").textContent = "Looking through the folder...";
+  await addFiles(await filesInHandle(dir), dir);
+}
+
+function start() {
+  $("pick").onclick = () => pickFolder();
+  $("fallback").onchange = () => addFiles([...$("fallback").files].map((file) => (
+    { file, dir: file.webkitRelativePath.split("/").slice(0, -1).join("/") })));
+
+  const drop = $("drop");
+  document.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  document.ondragleave = (e) => { if (!e.relatedTarget) drop.classList.remove("over"); };
+  document.ondrop = async (e) => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    // Chrome can't read a webkit entry on a page opened from the disk, so that one is
+    // for Firefox and Safari. All of them are asked for before the first await, or
+    // the items are gone.
+    const dropped = [...e.dataTransfer.items].filter((i) => i.kind === "file")
+      .map((i) => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : i.webkitGetAsEntry()));
+    const loose = [];
+    for (const item of await Promise.all(dropped)) {
+      if (!item) continue;
+      if (item.kind === "directory") await addFiles(await filesInHandle(item), item);
+      else if (item.kind === "file") loose.push({ file: await item.getFile(), dir: "" });
+      else loose.push(...await filesInEntry(item));
+    }
+    if (loose.length) await addFiles(loose);
+  };
+
+  const tickAll = (on) => { songs.forEach((s) => { s.on = on; }); showSongs(); };
+  $("all").onclick = () => tickAll(true);
+  $("none").onclick = () => tickAll(false);
+  $("short").onclick = () => {
+    // 0 is a song whose length couldn't be read, which can be any length
+    for (const s of songs) if (s.seconds > 0 && s.seconds < $("shortest").value) s.on = false;
+    showSongs();
+  };
+
+  $("make").onclick = async () => {
+    $("make").disabled = true;
+    try {
+      const list = ticked();
+      const zip = await pack(list, Math.floor(Date.now() / 1000), (i) => {
+        $("making").textContent = `Packing ${Math.min(i + 1, list.length)} of ${list.length}...`;
+      });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(zip);
+      link.download = "ChamberlainMyMusic.zip";
+      link.click();
+      $("making").textContent = "ChamberlainMyMusic.zip is in your downloads.";
+      $("step3").hidden = false;
+    } catch (e) {
+      $("making").textContent = "That didn't work: " + e.message;
+    }
+    showTotal();
+  };
+
+  $("save").onclick = async () => {
+    try {
+      await saveList();
+      $("saving").textContent = "Saved. Next time, the buttons for your folders are at the top.";
+    } catch (e) {
+      $("saving").textContent = "Your browser didn't save it: " + e.message;
+    }
+  };
+  $("forget").onclick = async () => {
+    await database("readwrite", (store) => store.delete("last"));
+    useSaved(null);
+  };
+  // a browser that blocks storage has no saved list
+  database("readonly", (store) => store.get("last")).then(useSaved, () => {});
+
+  const path = addonsPath();
+  $("path").textContent = path || "World of Warcraft\\_retail_\\Interface\\AddOns";
+  $("copy").hidden = !path;
+  $("copy").onclick = async () => {
+    await navigator.clipboard.writeText(path);
+    $("copy").textContent = "Copied";
+  };
+}
+start();
+</script>
+</body>
+</html>

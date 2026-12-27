@@ -60,18 +60,24 @@ function HRA.RoomName(target, e)
     return string.format(HRA.L["ROOM_X"], e.n or 0)
 end
 
--- Per kind, the room's own sound wins and the house defualt fills in. With
+-- Per kind, the room's own sound wins and the house defualt fills in, and in
+-- both your own files go before the public sound. With
 -- Chamberlain loaded nothing plays, since both would want the one music slot
 -- and their ambience would play over each other.
 local function Resolve()
     local h = HRA.GetHouse(HRA.house)
-    if HRA.quiet or not h or h.muted or HousingRoomAmbienceDB.settings.muteAll or HRA.IsBlocked(HRA.house) then
+    if HRA.quiet or not HRA.house or h and h.muted then
         return
     end
-    local room = HRA.room and h.rooms[HRA.room]
-    local default = h.default
-    local ambience = room and room.ambience or default and default.ambience
-    local music = room and room.music or default and default.music
+    if HousingRoomAmbienceDB.settings.muteAll or HRA.IsBlocked(HRA.house) then
+        return
+    end
+    local room = h and HRA.room and h.rooms[HRA.room]
+    local default = h and h.default
+    local roomAmbience, roomMusic = HRA.MySounds(HRA.room)
+    local houseAmbience, houseMusic = HRA.MySounds("H")
+    local ambience = roomAmbience or room and room.ambience or houseAmbience or default and default.ambience
+    local music = roomMusic or room and room.music or houseMusic or default and default.music
     return ambience, music
 end
 
@@ -109,7 +115,7 @@ function HRA.UnblockHouse(key)
 end
 
 function HRA.ToggleHouseMute()
-    local h = HRA.GetHouse(HRA.house)
+    local h = HRA.GetHouse(HRA.house) or HRA.isOwner and HRA.MakeHouse(HRA.house)
     if h then
         h.muted = not h.muted or nil
         HRA.Refresh()
@@ -163,6 +169,10 @@ function HRA.OnLayoutEvent(event, hasSelection)
     if e then
         Commit(h, picked, { n = e.n, ts = e.ts })
     end
+    if HRA.isOwner and picked and HRA.GetMine(picked) then
+        HRA.EditMine(picked, "ambience", nil)
+        HRA.EditMine(picked, "music", nil)
+    end
     picked = nil
 end
 
@@ -189,6 +199,14 @@ local function OwnsHere()
     return C_Housing.IsInsideOwnedHouse()
 end
 
+-- The game can say no at the door and yes a moment later, and your own songs
+-- only play once it's yes. Says whether that changed.
+local function CheckOwner()
+    local was = HRA.isOwner
+    HRA.isOwner = OwnsHere()
+    return HRA.isOwner ~= was
+end
+
 -- PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA and the plot events, which
 -- fire on each step on or off a plot and through the front door. The house
 -- key comes later with CURRENT_HOUSE_INFO_RECIEVED, up to a few seconds after
@@ -196,8 +214,8 @@ end
 function HRA.CheckHouse()
     if HRA.OnHousing() then
         inYard = not C_Housing.IsInsideHouse()
-        if HRA.house then
-            HRA.isOwner = OwnsHere()
+        if HRA.house and CheckOwner() then
+            HRA.Refresh()
         end
         if not ticker then
             ticker = C_Timer.NewTicker(TICK, Tick)
@@ -239,11 +257,14 @@ function HRA.OnHouseInfo(info)
     end
     local key = info.neighborhoodGUID .. ":" .. info.plotID
     if key == HRA.house then
+        if CheckOwner() then
+            HRA.Refresh()
+        end
         return
     end
     HRA.house = key
     HRA.houseOwner = info.ownerName
-    HRA.isOwner = OwnsHere()
+    CheckOwner()
     local h = HRA.GetHouse(key)
     if h then
         h.owner = info.ownerName or h.owner

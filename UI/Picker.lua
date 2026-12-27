@@ -4,10 +4,15 @@ local _, HRA = ...
 -- so a click anywhere outside closes it. Clicking a row plays it over the room
 -- and closing hands the room's sounds back. For music the window stays open
 -- after Add, since a playlist is usually built a few tracks at a time.
+--
+-- It lists your own songs too, for either kind. A right click there edits one,
+-- see UI/SongEdit.lua.
 
 local ROW_H = 18
 local MAX_ROWS = 200
 local TIME_W = 32
+local WIN_H = 460
+local HELP_H = 620 -- tall enough for the text and the picture
 
 local catcher = CreateFrame("Button", "HousingRoomAmbiencePicker", UIParent)
 catcher:SetAllPoints(UIParent)
@@ -15,14 +20,17 @@ catcher:SetFrameStrata("FULLSCREEN_DIALOG")
 catcher:RegisterForClicks("AnyUp")
 catcher:Hide()
 table.insert(UISpecialFrames, "HousingRoomAmbiencePicker")
+HRA.picker = catcher
 
 local win = CreateFrame("Frame", nil, catcher, "BackdropTemplate")
-win:SetSize(440, 460)
+win:SetSize(440, WIN_H)
 win:SetPoint("CENTER")
 win:EnableMouse(true) -- or clicks on the window would reach the catcher
 HRA.SkinWindow(win, "PICK_TITLE_MUSIC")
 
 local kind -- "music" or "ambience"
+local mine -- true picking from your own songs
+local helping
 local onPick -- gets the picked id, answers false once nothing more fits
 local selected
 local results = {}
@@ -48,19 +56,44 @@ scroll:SetPoint("TOPLEFT", 12, -82)
 scroll:SetPoint("BOTTOMRIGHT", -30, 42)
 list:SetWidth(396)
 
+-- How to add songs shows by itself while there are none.
+local help = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+help:SetPoint("TOPLEFT", 20, -92)
+help:SetPoint("RIGHT", -20, 0)
+help:SetJustifyH("LEFT")
+help:SetSpacing(4)
+help:SetText(HRA.L["MY_HELP"])
+
+-- Where the unpacked folder goes, under the text. The picture fills only a part
+-- of its file, whose sides have to be powers of two.
+local helpPic = win:CreateTexture(nil, "ARTWORK")
+helpPic:SetTexture("Interface\\AddOns\\HousingRoomAmbience\\MusicTools\\addons-folder-game.png")
+helpPic:SetTexCoord(0, 410 / 512, 0, 114 / 256)
+helpPic:SetSize(400, 111)
+helpPic:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -8)
+
 local btnUse = HRA.MakeButton(win, "", 130, 22)
 btnUse:SetPoint("BOTTOMLEFT", 12, 10)
 local btnClose = HRA.MakeButton(win, "CLOSE", 70, 22)
 btnClose:SetPoint("BOTTOMRIGHT", -12, 10)
+local btnHelp = HRA.MakeButton(win, "PICK_HELP", 130, 22)
+btnHelp:SetPoint("RIGHT", btnClose, "LEFT", -4, 0)
 
-local Render
+local Render, EditSong
 
 local rows = HRA.MakeRowPool(list, ROW_H, function(row)
     row.time = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     row.time:SetWidth(TIME_W)
     row.time:SetJustifyH("RIGHT")
     row.time:SetPoint("RIGHT", -6, 0)
-    row:SetScript("OnClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            if mine then
+                EditSong(self.id)
+            end
+            return
+        end
         selected = self.id
         HRA.Preview(selected, kind)
         Render()
@@ -154,10 +187,15 @@ local function TakeLengths(words)
     return over, under
 end
 
+-- A song of your own can be without a length, and no limit fits that.
+local function InLimits(seconds, over, under)
+    return (not over or seconds and seconds > over) and (not under or seconds and seconds < under)
+end
+
 local function ListMusic(words, over, under)
     for id, length, path in HRA.MUSIC_LIST:gmatch("(%d+);(%d+);([^\n]+)") do
         local seconds = tonumber(length)
-        if Matches(path, words) and (not over or seconds > over) and (not under or seconds < under) then
+        if Matches(path, words) and InLimits(seconds, over, under) then
             if Add(tonumber(id), path, seconds) then
                 break
             end
@@ -173,6 +211,15 @@ local function ListAmbience(words)
     end
 end
 
+local function ListMine(words, over, under)
+    for _, song in ipairs(HRA.MySongList()) do
+        local seconds = song.length
+        if Matches(song.name:lower(), words) and InLimits(seconds, over, under) then
+            Add(song.file, song.name, seconds)
+        end
+    end
+end
+
 local function Search(text)
     wipe(results)
     local words = {}
@@ -181,10 +228,13 @@ local function Search(text)
     end
     local music = kind == "music"
     local over, under
-    if music then
+    if music or mine then
         over, under = TakeLengths(words)
     end
-    if #words == 0 and not over and not under then
+    if mine then
+        ListMine(words, over, under)
+        status:SetText(HRA.L["PICK_MINE"])
+    elseif #words == 0 and not over and not under then
         ListInHouse()
         if kind == "ambience" then
             Add(nil, HRA.L["PICK_QUICK"])
@@ -201,8 +251,28 @@ local function Search(text)
         end
         status:SetText(string.format(HRA.L[#results == MAX_ROWS and "PICK_FIRST_X" or "PICK_FOUND_X"], #results))
     end
+    local showHelp = mine and (helping or HRA.MySongList()[1] == nil)
+    help:SetShown(showHelp)
+    helpPic:SetShown(showHelp)
+    win:SetHeight(showHelp and HELP_H or WIN_H)
+    scroll:SetShown(not showHelp)
     scroll:SetVerticalScroll(0)
     Render()
+end
+
+btnHelp:SetScript("OnClick", function()
+    helping = not helping
+    Search(searchBox:GetText())
+end)
+
+function EditSong(file)
+    HRA.OpenSongEdit(file, function()
+        if selected == file and not HRA.MySong(file) then
+            selected = nil
+            HRA.Preview(nil)
+        end
+        Search(searchBox:GetText())
+    end)
 end
 
 local function Close()
@@ -235,15 +305,22 @@ btnUse:SetScript("OnClick", function()
 end)
 
 -- forKind is "music" or "ambience". done(id) runs on each pick, and for music
--- answers false once the playlist is full.
-function HRA.OpenPicker(forKind, done, full)
+-- answers false once the playlist is full. fromMine lists your own songs, and
+-- then the id is a file name.
+function HRA.OpenPicker(forKind, done, full, fromMine)
     kind = forKind
+    mine, helping = fromMine or false, false
+    btnHelp:SetShown(mine)
     onPick = done
     selected = nil
     btnUse.full = full
-    win.title:SetText(HRA.L[kind == "music" and "PICK_TITLE_MUSIC" or "PICK_TITLE_AMBIENCE"])
+    win.title:SetText(
+        HRA.L[mine and "PICK_TITLE_MINE" or kind == "music" and "PICK_TITLE_MUSIC" or "PICK_TITLE_AMBIENCE"]
+    )
     btnUse:SetText(HRA.L[kind == "music" and "PICK_ADD" or "PICK_USE"])
-    searchHint:SetText(HRA.L[kind == "music" and "PICK_HINT_MUSIC" or "PICK_HINT_AMBIENCE"])
+    searchHint:SetText(
+        HRA.L[mine and "PICK_HINT_MINE" or kind == "music" and "PICK_HINT_MUSIC" or "PICK_HINT_AMBIENCE"]
+    )
     catcher:Show()
     -- SetText only fires OnTextChanged on a change, so search by hand
     searchBox:SetText("")

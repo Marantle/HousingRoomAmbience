@@ -1,11 +1,12 @@
 local ADDON, HRA = ...
 
-HRA.VERSION = "0.12.1"
+HRA.VERSION = "0.13.0"
 
 local DEFAULT_SETTINGS = {
     muteAll = false,
     shuffle = false,
     stripHidden = false,
+    mySongs = true,
     -- nothing goes out or comes in until the player turns one on
     shareGroup = false,
     shareGuild = false,
@@ -41,6 +42,7 @@ events:SetScript("OnEvent", function(_, event, ...)
                 db.settings[k] = v
             end
         end
+        HRA.LoadMySongs()
         HRA.RegisterPrefix()
         HRA.ApplyStripPos()
         HRA.ApplyMinimapButton()

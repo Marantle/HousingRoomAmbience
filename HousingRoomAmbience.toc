@@ -3,7 +3,7 @@
 ## Notes: Ambience and a music playlist for each room of your house, picked by you and heard by your group or guild when they visit.
 ## Category-enUS: Housing
 ## Category: Housing
-## Version: 0.12.1
+## Version: 0.13.0
 ## Author: Rothirr
 ## X-Curse-Project-ID: 1716892
 ## SavedVariables: HousingRoomAmbienceDB
@@ -19,12 +19,17 @@ Core\Strings.lua
 Data\MusicList.lua
 Data\AmbienceList.lua
 Core\Sounds.lua
+Core\MySongs.lua
 Core\Player.lua
 Core\House.lua
 Core\Sync.lua
 UI\Skins.lua
 UI\Picker.lua
+UI\SongEdit.lua
 UI\RoomWindow.lua
 UI\Strip.lua
 UI\Minimap.lua
 UI\Settings.lua
+
+# The player's own songs, made by MusicTools. Not there for most people.
+..\ChamberlainMyMusic\Songs.lua

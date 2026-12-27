@@ -62,8 +62,13 @@ function HRA.MusicPath(id)
     return Find(HRA.MUSIC_LIST, id, "^%d*;([^\n]+)")
 end
 
--- A track's length in whole seconds, nil for an id that isn't in the list.
+-- A track's length in whole seconds, nil for an id that isn't in the list. A
+-- song of your own can be without one.
 function HRA.MusicLength(id)
+    if type(id) == "string" then
+        local song = HRA.MySong(id)
+        return song and song.length
+    end
     local seconds = Find(HRA.MUSIC_LIST, id, "^(%d+);")
     return tonumber(seconds)
 end
@@ -89,7 +94,9 @@ end
 -- What a strip or a button calls a sound. A quick pick goes by its own name,
 -- anything else by the tail of its path.
 function HRA.SoundName(id)
-    if id == HRA.SILENCE then
+    if type(id) == "string" then
+        return HRA.MySongName(id)
+    elseif id == HRA.SILENCE then
         return HRA.L["SILENCE"]
     elseif quickKeys[id] then
         return HRA.L[quickKeys[id]]

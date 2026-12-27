@@ -46,8 +46,18 @@ local function Entry()
     return h and key and HRA.GetEntry(h, key)
 end
 
-local function Edit(field, value)
-    HRA.EditEntry(EntryKey(), field, value)
+-- A column shows the public sound or your own, by which of its two buttons is
+-- lit. Only the owner gets the switch.
+local function ColumnEntry(col)
+    if col.mine and CanEdit() then
+        return HRA.GetMine(EntryKey())
+    end
+    return Entry()
+end
+
+local function Edit(col, field, value)
+    local edit = col.mine and HRA.EditMine or HRA.EditEntry
+    edit(EntryKey(), field, value)
 end
 
 local btnRoom = HRA.MakeButton(win, "WIN_THIS_ROOM", 140, 22)
@@ -61,6 +71,16 @@ note:SetPoint("TOPLEFT", PAD, -66)
 note:SetPoint("RIGHT", -PAD, 0)
 note:SetJustifyH("LEFT")
 note:SetTextColor(HRA.RGBA(HRA.COLORS.muted, 1))
+
+local function ViewButton(col, key, tipKey, mine)
+    local b = HRA.MakeButton(col, key, 58, 18)
+    HRA.Tip(b, tipKey)
+    b:SetScript("OnClick", function()
+        col.mine = mine
+        HRA.RefreshRoomWindow()
+    end)
+    return b
+end
 
 -- One column: a gold heading with a faint rule, the current pick in large
 -- type under it and a full width button at the bottom.
@@ -81,6 +101,11 @@ local function Column(x, headKey, buttonKey)
     col.current:SetWordWrap(false)
     col.button = HRA.MakeButton(col, buttonKey, COL, 22)
     col.button:SetPoint("BOTTOMLEFT")
+    col.buttonKey = buttonKey
+    col.mineBtn = ViewButton(col, "WIN_MINE", "WIN_TT_MINE", true)
+    col.mineBtn:SetPoint("TOPRIGHT", 0, 6)
+    col.publicBtn = ViewButton(col, "WIN_PUBLIC", "WIN_TT_PUBLIC", nil)
+    col.publicBtn:SetPoint("RIGHT", col.mineBtn, "LEFT", -4, 0)
     return col
 end
 
@@ -89,18 +114,29 @@ local function SetCurrent(col, text, lit)
     col.current:SetTextColor(HRA.RGBA(lit and HRA.COLORS.tipGold or HRA.COLORS.muted, 1))
 end
 
+-- mine is what the column shows now, never true for a visitor.
+local function RefreshView(col, editable)
+    local mine = editable and col.mine
+    col.mineBtn:SetShown(editable)
+    col.publicBtn:SetShown(editable)
+    HRA.SetButtonActive(col.mineBtn, mine)
+    HRA.SetButtonActive(col.publicBtn, not mine)
+    col.button:SetText(HRA.L[mine and "WIN_PICK_MINE" or col.buttonKey])
+    return mine
+end
+
 -- Ambience on the left, with a grid of common sounds.
 local amb = Column(PAD, "WIN_AMBIENCE", "WIN_MORE_AMBIENCE")
 amb.button:SetScript("OnClick", function()
     HRA.OpenPicker("ambience", function(id)
-        Edit("ambience", id)
-    end)
+        Edit(amb, "ambience", id)
+    end, nil, amb.mine)
 end)
 
 local clearAmbience = HRA.MakeGlyphButton(amb, "x")
 clearAmbience:SetPoint("TOPRIGHT", 0, -26)
 clearAmbience:SetScript("OnClick", function()
-    Edit("ambience", nil)
+    Edit(amb, "ambience", nil)
 end)
 HRA.Tip(clearAmbience, "WIN_TT_CLEAR_AMBIENCE")
 
@@ -112,7 +148,7 @@ for i = 1, GRID_SIZE do
     local col, row = (i - 1) % GRID_COLS, math.floor((i - 1) / GRID_COLS)
     b:SetPoint("TOPLEFT", col * (cellW + 4), -56 - row * 26)
     b:SetScript("OnClick", function()
-        Edit("ambience", pick.id)
+        Edit(amb, "ambience", pick.id)
     end)
     b.id = pick.id
     grid[i] = b
@@ -129,26 +165,26 @@ list:SetWidth(COL - 16)
 -- A muted page stores the silent track as its whole list. The window shows
 -- that as the switch under the list and no tracks.
 local function Muted()
-    local e = Entry()
+    local e = ColumnEntry(music)
     return e and e.music and e.music[1] == HRA.SILENCE
 end
 
 local function Tracks()
-    local e = Entry()
+    local e = ColumnEntry(music)
     return not Muted() and e and e.music or {}
 end
 
 local function RemoveTrack(i)
     local ids = CopyTable(Tracks())
     table.remove(ids, i)
-    Edit("music", ids)
+    Edit(music, "music", ids)
 end
 
 local rows = HRA.MakeRowPool(list, ROW_H, function(row, i)
     row.text:SetPoint("RIGHT", -24, 0)
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(HRA.MusicPath(self.id) or "", 1, 1, 1, 1, true)
+        GameTooltip:SetText(HRA.MusicPath(self.id) or HRA.SoundName(self.id), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", GameTooltip_Hide)
@@ -166,7 +202,7 @@ music.button:SetWidth(half)
 local btnMuteHousing = HRA.MakeButton(music, "WIN_MUTE_HOUSING", half, 22)
 btnMuteHousing:SetPoint("BOTTOMRIGHT")
 btnMuteHousing:SetScript("OnClick", function()
-    Edit("music", not Muted() and { HRA.SILENCE } or nil)
+    Edit(music, "music", not Muted() and { HRA.SILENCE } or nil)
 end)
 HRA.Tip(btnMuteHousing, "WIN_TT_MUTE_HOUSING")
 
@@ -176,10 +212,10 @@ music.button:SetScript("OnClick", function()
         local ids = CopyTable(Tracks())
         if #ids < HRA.MAX_TRACKS then
             ids[#ids + 1] = id
-            Edit("music", ids)
+            Edit(music, "music", ids)
         end
         return #ids < HRA.MAX_TRACKS
-    end, #Tracks() >= HRA.MAX_TRACKS)
+    end, #Tracks() >= HRA.MAX_TRACKS, music.mine)
 end)
 
 -- Why the controls are grey, or which room the page is for.
@@ -192,6 +228,8 @@ local function NoteText(e, editable)
         return HRA.L["WIN_NOTE_VISITOR"]
     elseif page == "room" and not HRA.room then
         return HRA.L["WIN_NOTE_NO_ROOM"]
+    elseif amb.mine or music.mine or not e and HRA.GetMine(EntryKey()) then
+        return HRA.L["WIN_NOTE_MINE"]
     elseif page == "H" then
         return HRA.L["WIN_NOTE_HOUSE"]
     elseif HRA.room == HRA.YARD then
@@ -203,9 +241,11 @@ local function NoteText(e, editable)
 end
 
 local function RefreshAmbience(id, editable)
-    SetCurrent(amb, id and HRA.SoundName(id) or HRA.L["WIN_NO_AMBIENCE"], id ~= nil)
+    local mine = RefreshView(amb, editable)
+    SetCurrent(amb, id and HRA.SoundName(id) or HRA.L[mine and "WIN_NO_MINE" or "WIN_NO_AMBIENCE"], id ~= nil)
     clearAmbience:SetShown(editable and id ~= nil)
     for _, b in ipairs(grid) do
+        b:SetShown(not mine)
         b:SetEnabled(editable)
         HRA.SetButtonActive(b, b.id == id)
     end
@@ -215,6 +255,7 @@ end
 -- The track playing now goes on top in large type and lit in the list, when
 -- it's one of this page's. Otherwise the top line counts the tracks.
 local function RefreshMusic(editable)
+    local mine = RefreshView(music, editable)
     local ids = Tracks()
     local _, playing = HRA.NowPlaying()
     local playingHere
@@ -235,6 +276,8 @@ local function RefreshMusic(editable)
         SetCurrent(music, HRA.SoundName(playing), true)
     elseif #ids > 0 then
         SetCurrent(music, string.format(HRA.L["WIN_TRACKS_X_OF_Y"], #ids, HRA.MAX_TRACKS), false)
+    elseif mine then
+        SetCurrent(music, HRA.L["WIN_NO_MINE"], false)
     elseif Muted() then
         SetCurrent(music, HRA.L["SILENCE"], false)
     else
@@ -245,6 +288,7 @@ local function RefreshMusic(editable)
         SetCurrent(music, HRA.L[fromHouse and "WIN_HOUSE_MUSIC" or "WIN_NO_MUSIC"], false)
     end
     music.button:SetEnabled(editable and #ids < HRA.MAX_TRACKS)
+    btnMuteHousing:SetShown(not mine)
     btnMuteHousing:SetEnabled(editable and #ids == 0)
     HRA.SetButtonActive(btnMuteHousing, Muted())
 end
@@ -258,7 +302,8 @@ function HRA.RefreshRoomWindow()
     HRA.SetButtonActive(btnRoom, page == "room")
     HRA.SetButtonActive(btnHouse, page == "H")
     note:SetText(NoteText(e, editable))
-    RefreshAmbience(e and e.ambience, editable)
+    local shown = ColumnEntry(amb)
+    RefreshAmbience(shown and shown.ambience, editable)
     RefreshMusic(editable)
 end
 
