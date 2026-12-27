@@ -1,6 +1,6 @@
 local ADDON, HRA = ...
 
-HRA.VERSION = "0.13.0"
+HRA.VERSION = "0.14.0"
 
 local DEFAULT_SETTINGS = {
     muteAll = false,
@@ -43,6 +43,7 @@ events:SetScript("OnEvent", function(_, event, ...)
             end
         end
         HRA.LoadMySongs()
+        HRA.UpdateSaved()
         HRA.RegisterPrefix()
         HRA.ApplyStripPos()
         HRA.ApplyMinimapButton()

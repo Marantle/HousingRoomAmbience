@@ -8,7 +8,7 @@ local _, HRA = ...
 --
 -- A song goes by its file name, a string where the game's sounds are numbers.
 -- The picks are HousingRoomAmbienceDB.mySounds[house][target], a target as in
--- HRA.GetEntry, each { ambience = file, music = { file, ... } }. They sit apart from
+-- HRA.GetEntry, each { ambience = { file, ... }, music = { ... } }. They sit apart from
 -- the houses so nothing in Core/Sync.lua ever sees them.
 
 local FOLDER = "Interface\\AddOns\\ChamberlainMyMusic\\"
@@ -151,13 +151,24 @@ function HRA.EditMine(target, key, value)
     local all = HousingRoomAmbienceDB.mySounds
     local picks = all[HRA.house] or {}
     local e = picks[target] or {}
-    if key == "music" and value and #value == 0 then
+    if value and #value == 0 then
         value = nil
     end
     e[key] = value
     picks[target] = next(e) and e or nil
     all[HRA.house] = next(picks) and picks or nil
     HRA.Refresh()
+end
+
+-- The files of a list that can play, nil when there are none.
+local function Playing(files)
+    local kept = {}
+    for _, file in ipairs(files or {}) do
+        if HRA.MySongPlays(file) then
+            kept[#kept + 1] = file
+        end
+    end
+    return kept[1] and kept
 end
 
 -- What of those plays right now. Only in your own house, and only with the
@@ -171,11 +182,5 @@ function HRA.MySounds(target)
     if not e then
         return
     end
-    local ambience = e.ambience and HRA.MySongPlays(e.ambience) and e.ambience or nil
-    for _, file in ipairs(e.music or {}) do
-        if HRA.MySongPlays(file) then
-            return ambience, e.music
-        end
-    end
-    return ambience
+    return Playing(e.ambience), Playing(e.music)
 end

@@ -2,8 +2,8 @@ local _, HRA = ...
 
 -- One search window for both lists. It sits on a screen-wide invisible button
 -- so a click anywhere outside closes it. Clicking a row plays it over the room
--- and closing hands the room's sounds back. For music the window stays open
--- after Add, since a playlist is usually built a few tracks at a time.
+-- and closing hands the room's sounds back. The window stays open after Add,
+-- since a list is usually built a few sounds at a time.
 --
 -- It lists your own songs too, for either kind. A right click there edits one,
 -- see UI/SongEdit.lua.
@@ -72,7 +72,7 @@ helpPic:SetTexCoord(0, 410 / 512, 0, 114 / 256)
 helpPic:SetSize(400, 111)
 helpPic:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -8)
 
-local btnUse = HRA.MakeButton(win, "", 130, 22)
+local btnUse = HRA.MakeButton(win, "PICK_ADD", 130, 22)
 btnUse:SetPoint("BOTTOMLEFT", 12, 10)
 local btnClose = HRA.MakeButton(win, "CLOSE", 70, 22)
 btnClose:SetPoint("BOTTOMRIGHT", -12, 10)
@@ -140,8 +140,7 @@ local function ListInHouse()
     end
     local seen = {}
     local function Each(e)
-        local ids = kind == "music" and e.music or { e.ambience }
-        for _, id in ipairs(ids or {}) do
+        for _, id in ipairs(e[kind] or {}) do
             -- a muted room's silence shows as the switch in the room window, so skip it
             if not seen[id] and id ~= HRA.SILENCE then
                 if not next(seen) then
@@ -294,19 +293,16 @@ end)
 btnClose:SetScript("OnClick", Close)
 
 btnUse:SetScript("OnClick", function()
-    local more = onPick(selected)
-    if kind ~= "music" then
-        Close()
-        return
-    end
-    btnUse.full = more == false
-    status:SetText(string.format(HRA.L[btnUse.full and "PICK_ADDED_FULL_X" or "PICK_ADDED_X"], HRA.SoundName(selected)))
+    local fits, had = onPick(selected)
+    btnUse.full = not fits
+    local key = had and "PICK_HAD_X" or fits and "PICK_ADDED_X" or "PICK_ADDED_FULL_X"
+    status:SetText(string.format(HRA.L[key], HRA.SoundName(selected)))
     Render()
 end)
 
--- forKind is "music" or "ambience". done(id) runs on each pick, and for music
--- answers false once the playlist is full. fromMine lists your own songs, and
--- then the id is a file name.
+-- forKind is "music" or "ambience". done(id) runs on each pick and answers false
+-- once the list is full, then true if the sound was on it already. fromMine
+-- lists your own songs, and then the id is a file name.
 function HRA.OpenPicker(forKind, done, full, fromMine)
     kind = forKind
     mine, helping = fromMine or false, false
@@ -317,7 +313,6 @@ function HRA.OpenPicker(forKind, done, full, fromMine)
     win.title:SetText(
         HRA.L[mine and "PICK_TITLE_MINE" or kind == "music" and "PICK_TITLE_MUSIC" or "PICK_TITLE_AMBIENCE"]
     )
-    btnUse:SetText(HRA.L[kind == "music" and "PICK_ADD" or "PICK_USE"])
     searchHint:SetText(
         HRA.L[mine and "PICK_HINT_MINE" or kind == "music" and "PICK_HINT_MUSIC" or "PICK_HINT_AMBIENCE"]
     )

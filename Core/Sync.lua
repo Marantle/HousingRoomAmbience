@@ -9,6 +9,9 @@ local _, HRA = ...
 -- joined by dots, and 0 stands for none. As many entries as fit go in one S,
 -- since the game counts messages more than it counts bytes.
 --
+-- <ambience> only has room for one sound. The rest go at the end of <music> with
+-- a + in front, where copies from before 0.14 skip them as unknown tracks.
+--
 -- A copy takes an entry whenver its ts is newer than the one it holds. An R
 -- says how many entries the asker holds and the newest ts among them. A copy
 -- that matches stays quiet. One that holds the same number up to that ts only
@@ -164,8 +167,12 @@ local function EntryText(target, e)
         end
         music = table.concat(ids, ".")
     end
+    local first = e.ambience and e.ambience[1] or 0
+    for i = 2, #(e.ambience or {}) do
+        music = music .. ".+" .. B36(e.ambience[i])
+    end
     local room = (target == "H" or target == HRA.YARD) and target or Short(target)
-    return table.concat({ room, B36(e.ts), B36(e.n or 0), B36(e.ambience or 0), music }, ",")
+    return table.concat({ room, B36(e.ts), B36(e.n or 0), B36(first), music }, ",")
 end
 
 -- Packs the entries of one house into as few S lines as they fit in, sent
@@ -214,14 +221,21 @@ local function Entries(h)
     return list
 end
 
+-- How many ambience sounds an entry has past its first.
+local function Extra(e)
+    return e.ambience and #e.ambience - 1 or 0
+end
+
 -- How many entries a copy holds and its newest ts. Two copies with the same
 -- pair are taken to be the same. upTo counts only the entries at or before it.
+-- Extra sounds are counted as well, or a copy that got a room from a version
+-- before 0.14, which drops them, would never learn they're missing.
 local function Digest(h, upTo)
     local count, newest = 0, 0
     for _, item in ipairs(Entries(h)) do
         local ts = item[2].ts
         if not upTo or ts <= upTo then
-            count = count + 1
+            count = count + 1 + Extra(item[2])
             newest = math.max(newest, ts)
         end
     end
@@ -335,6 +349,20 @@ local function ReadMusic(s)
     return #ids > 0 and ids or nil
 end
 
+local function ReadAmbience(first, music)
+    local ids = {}
+    local function Take(id)
+        if HRA.AmbiencePath(id) and #ids < HRA.MAX_AMBIENCE then
+            ids[#ids + 1] = id
+        end
+    end
+    Take(first)
+    for part in music:gmatch("%+(%w+)") do
+        Take(Num(part, 2 ^ 31))
+    end
+    return ids[1] and ids or nil
+end
+
 local function ReadEntry(text)
     local room, ts, n, ambience, music = text:match("^([^,]+),([^,]+),([^,]+),([^,]+),([^,]+)$")
     -- 0.9 copies read Y as a room called Housing-Y and send it back as Y,
@@ -348,9 +376,14 @@ local function ReadEntry(text)
         {
             ts = ts,
             n = target ~= "H" and n > 0 and n or nil,
-            ambience = HRA.AmbiencePath(ambience) and ambience or nil,
+            ambience = ReadAmbience(ambience, music),
             music = ReadMusic(music),
         }
+end
+
+-- The same ts with more sounds is the whole of an entry we got cut short.
+local function Newer(e, held)
+    return e.ts > held.ts or e.ts == held.ts and Extra(e) > Extra(held)
 end
 
 local function OnEntries(key, body, channel)
@@ -368,7 +401,7 @@ local function OnEntries(key, body, channel)
             local held = h and HRA.GetEntry(h, target)
             -- Our own house only takes rooms it has lost, after a reinstall
             -- say. Everything else it holds is the truth.
-            if not held or not (h.mine or held.ts >= e.ts) then
+            if not held or not h.mine and Newer(e, held) then
                 HRA.PutEntry(h or HRA.MakeHouse(key), target, e)
                 changed = true
             end

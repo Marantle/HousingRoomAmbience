@@ -2,8 +2,8 @@ local _, HRA = ...
 
 -- Saved data, one entry per house keyed "<neighborhoodGUID>:<plotID>":
 --   { owner = "Name", mine = true, muted = true,
---     default = { ambience = id, music = { id, ... }, ts = t },
---     rooms = { ["Housing-2-3-8"] = { n = 1, ambience = id, music = { ... }, ts = t } } }
+--     default = { ambience = { id, ... }, music = { id, ... }, ts = t },
+--     rooms = { ["Housing-2-3-8"] = { n = 1, ambience = { ... }, music = { ... }, ts = t } } }
 -- mine marks a house whose sounds we set ourselves, muted a house the player
 -- hushed. ts is the owner's server time of the last change to that one entry,
 -- which is what lets copies sync in any order. An entry with no sounds left
@@ -24,6 +24,28 @@ local TICK = 0.5
 local ticker
 local grouped = false
 local inYard = false
+
+-- Up to 0.13 an entry had one ambience sound, saved as the bare id or file name.
+local function ListAmbience(e)
+    if e and e.ambience and type(e.ambience) ~= "table" then
+        e.ambience = { e.ambience }
+    end
+end
+
+function HRA.UpdateSaved()
+    local db = HousingRoomAmbienceDB
+    for _, h in pairs(db.houses) do
+        ListAmbience(h.default)
+        for _, e in pairs(h.rooms) do
+            ListAmbience(e)
+        end
+    end
+    for _, picks in pairs(db.mySounds) do
+        for _, e in pairs(picks) do
+            ListAmbience(e)
+        end
+    end
+end
 
 function HRA.GetHouse(key)
     return key and HousingRoomAmbienceDB.houses[key]
@@ -133,8 +155,8 @@ local function Commit(h, target, e)
     HRA.Refresh()
 end
 
--- The owner changing one field of a room or of the default: key "ambience"
--- (a file id) or "music" (a list of file ids), value nil clears it.
+-- The owner changing one field of a room or of the default: key "ambience" or
+-- "music", value a list of file ids. Nil or an empty list clears it.
 function HRA.EditEntry(target, key, value)
     local h = HRA.MakeHouse(HRA.house)
     local e = HRA.GetEntry(h, target) or {}
@@ -145,7 +167,7 @@ function HRA.EditEntry(target, key, value)
         end
         e.n = top + 1
     end
-    if key == "music" and value and #value == 0 then
+    if value and #value == 0 then
         value = nil
     end
     e[key] = value

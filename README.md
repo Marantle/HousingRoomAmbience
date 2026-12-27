@@ -11,9 +11,10 @@ The game already knows which room you stand in, so you only pick the sounds.
 
 Stand in a room of your own house and click the pencil on the strip, or type
 `/roomambience`. Ambience is on the left, where you click a common sound or
-search the game's whole list. The right side holds up to 12 music tracks that
-play in turn, or shuffled. The Whole house page picks what plays in every room
-you haven't set. Out on your plot the yard works the same way as a room.
+search the game's whole list. Up to 3 of them play together. The right side
+holds up to 12 music tracks that play in turn, or shuffled. The Whole house page
+picks what plays in every room you haven't set. Out on your plot the yard works
+the same way as a room.
 
 The strip at the bottom of the screen shows what's playing. Left click the
 speaker to mute the house you're in. Right click it for a menu that mutes

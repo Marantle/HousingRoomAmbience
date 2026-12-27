@@ -8,7 +8,9 @@ local W = 2 * COL + 3 * PAD
 local TOP = 88 -- where the two columns start, under the page buttons and note
 local GRID_COLS, GRID_SIZE = 3, 12 -- the first twelve quick picks
 local GRID_ROWS = math.ceil(GRID_SIZE / GRID_COLS)
-local SEC_H = 60 + GRID_ROWS * 26 + 22
+local LAYERS_TOP = 26 -- the room's ambience sounds, with the grid under them
+local GRID_TOP = LAYERS_TOP + HRA.MAX_AMBIENCE * ROW_H + 6
+local SEC_H = GRID_TOP + GRID_ROWS * 26 + 4 + 22
 
 local win = CreateFrame("Frame", "HousingRoomAmbienceWindow", UIParent, "BackdropTemplate")
 win:SetSize(W, TOP + SEC_H + PAD)
@@ -82,8 +84,8 @@ local function ViewButton(col, key, tipKey, mine)
     return b
 end
 
--- One column: a gold heading with a faint rule, the current pick in large
--- type under it and a full width button at the bottom.
+-- One column: a gold heading with a faint rule, a line in large type under it
+-- and a full width button at the bottom.
 local function Column(x, headKey, buttonKey)
     local col = CreateFrame("Frame", nil, win)
     col:SetSize(COL, SEC_H)
@@ -91,6 +93,7 @@ local function Column(x, headKey, buttonKey)
     local head = col:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     head:SetPoint("TOPLEFT")
     head:SetText(HRA.L[headKey])
+    col.head = head
     local rule = HRA.MakeRule(col)
     rule:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -3)
     rule:SetPoint("RIGHT")
@@ -125,20 +128,60 @@ local function RefreshView(col, editable)
     return mine
 end
 
--- Ambience on the left, with a grid of common sounds.
+-- Rows of sounds with the full path on hover and an x that runs remove(i).
+local function SoundRows(parent, remove)
+    return HRA.MakeRowPool(parent, ROW_H, function(row, i)
+        row.text:SetPoint("RIGHT", -24, 0)
+        row:SetScript("OnEnter", function(self)
+            local path = HRA.MusicPath(self.id) or HRA.AmbiencePath(self.id)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(path or HRA.SoundName(self.id), 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", GameTooltip_Hide)
+        row.remove = HRA.MakeGlyphButton(row, "x")
+        row.remove:SetPoint("RIGHT", -2, 0)
+        row.remove:SetScript("OnClick", function()
+            remove(i)
+        end)
+    end)
+end
+
+-- Ambience on the left, a few sounds that play together, with a grid of common
+-- ones.
 local amb = Column(PAD, "WIN_AMBIENCE", "WIN_MORE_AMBIENCE")
+
+local function Layers()
+    local e = ColumnEntry(amb)
+    return e and e.ambience or {}
+end
+
+local function RemoveLayer(i)
+    local ids = CopyTable(Layers())
+    table.remove(ids, i)
+    Edit(amb, "ambience", ids)
+end
+
+-- Answers for the picker: false once the room is full, and whether the sound
+-- was there already.
+local function AddLayer(id)
+    local ids = CopyTable(Layers())
+    local had = tIndexOf(ids, id) ~= nil
+    if #ids < HRA.MAX_AMBIENCE and not had then
+        ids[#ids + 1] = id
+        Edit(amb, "ambience", ids)
+    end
+    return #ids < HRA.MAX_AMBIENCE, had
+end
+
 amb.button:SetScript("OnClick", function()
-    HRA.OpenPicker("ambience", function(id)
-        Edit(amb, "ambience", id)
-    end, nil, amb.mine)
+    HRA.OpenPicker("ambience", AddLayer, false, amb.mine)
 end)
 
-local clearAmbience = HRA.MakeGlyphButton(amb, "x")
-clearAmbience:SetPoint("TOPRIGHT", 0, -26)
-clearAmbience:SetScript("OnClick", function()
-    Edit(amb, "ambience", nil)
-end)
-HRA.Tip(clearAmbience, "WIN_TT_CLEAR_AMBIENCE")
+local layerList = CreateFrame("Frame", nil, amb)
+layerList:SetPoint("TOPLEFT", 0, -LAYERS_TOP)
+layerList:SetWidth(COL)
+local layerRows = SoundRows(layerList, RemoveLayer)
 
 local grid = {}
 local cellW = (COL - (GRID_COLS - 1) * 4) / GRID_COLS
@@ -146,9 +189,14 @@ for i = 1, GRID_SIZE do
     local pick = HRA.QUICK_AMBIENCE[i]
     local b = HRA.MakeButton(amb, pick.key, cellW, 22)
     local col, row = (i - 1) % GRID_COLS, math.floor((i - 1) / GRID_COLS)
-    b:SetPoint("TOPLEFT", col * (cellW + 4), -56 - row * 26)
+    b:SetPoint("TOPLEFT", col * (cellW + 4), -GRID_TOP - row * 26)
     b:SetScript("OnClick", function()
-        Edit(amb, "ambience", pick.id)
+        local at = tIndexOf(Layers(), pick.id)
+        if at then
+            RemoveLayer(at)
+        else
+            AddLayer(pick.id)
+        end
     end)
     b.id = pick.id
     grid[i] = b
@@ -180,20 +228,7 @@ local function RemoveTrack(i)
     Edit(music, "music", ids)
 end
 
-local rows = HRA.MakeRowPool(list, ROW_H, function(row, i)
-    row.text:SetPoint("RIGHT", -24, 0)
-    row:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(HRA.MusicPath(self.id) or HRA.SoundName(self.id), 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    row:SetScript("OnLeave", GameTooltip_Hide)
-    row.remove = HRA.MakeGlyphButton(row, "x")
-    row.remove:SetPoint("RIGHT", -2, 0)
-    row.remove:SetScript("OnClick", function()
-        RemoveTrack(i)
-    end)
-end)
+local rows = SoundRows(list, RemoveTrack)
 
 -- Add tracks and the mute share the bottom row. Tracks keep the
 -- housing music quiet on their own, so the mute only matters without them.
@@ -240,16 +275,29 @@ local function NoteText(e, editable)
     return HRA.L["WIN_NOTE_NEW_ROOM"]
 end
 
-local function RefreshAmbience(id, editable)
+local function RefreshAmbience(editable)
     local mine = RefreshView(amb, editable)
-    SetCurrent(amb, id and HRA.SoundName(id) or HRA.L[mine and "WIN_NO_MINE" or "WIN_NO_AMBIENCE"], id ~= nil)
-    clearAmbience:SetShown(editable and id ~= nil)
-    for _, b in ipairs(grid) do
-        b:SetShown(not mine)
-        b:SetEnabled(editable)
-        HRA.SetButtonActive(b, b.id == id)
+    local ids = Layers()
+    local fits = #ids < HRA.MAX_AMBIENCE
+    amb.head:SetText(
+        #ids > 0 and string.format(HRA.L["WIN_AMBIENCE_X_OF_Y"], #ids, HRA.MAX_AMBIENCE) or HRA.L["WIN_AMBIENCE"]
+    )
+    SetCurrent(amb, #ids == 0 and HRA.L[mine and "WIN_NO_MINE" or "WIN_NO_AMBIENCE"] or "", false)
+    for i, id in ipairs(ids) do
+        local row = layerRows.Get(i)
+        row.id = id
+        row.text:SetText(HRA.SoundName(id))
+        row.text:SetTextColor(HRA.RGBA(HRA.COLORS.tipGold, 1))
+        row.remove:SetShown(editable)
     end
-    amb.button:SetEnabled(editable)
+    layerRows.Finish(#ids)
+    for _, b in ipairs(grid) do
+        local on = tIndexOf(ids, b.id) ~= nil
+        b:SetShown(not mine)
+        b:SetEnabled(editable and (on or fits))
+        HRA.SetButtonActive(b, on)
+    end
+    amb.button:SetEnabled(editable and fits)
 end
 
 -- The track playing now goes on top in large type and lit in the list, when
@@ -302,8 +350,7 @@ function HRA.RefreshRoomWindow()
     HRA.SetButtonActive(btnRoom, page == "room")
     HRA.SetButtonActive(btnHouse, page == "H")
     note:SetText(NoteText(e, editable))
-    local shown = ColumnEntry(amb)
-    RefreshAmbience(shown and shown.ambience, editable)
+    RefreshAmbience(editable)
     RefreshMusic(editable)
 end
 

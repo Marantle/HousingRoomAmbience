@@ -52,5 +52,6 @@ read_globals = {
     "GetServerTime",
     "issecretvalue",
     "CopyTable",
+    "tIndexOf",
     "wipe",
 }

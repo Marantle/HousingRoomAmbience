@@ -186,7 +186,7 @@ strip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(strip.place or "", HRA.RGBA(HRA.COLORS.tipGold, 1))
     if ambience then
-        GameTooltip:AddLine(string.format(HRA.L["STRIP_AMBIENCE_X"], HRA.SoundName(ambience)), 1, 1, 1)
+        GameTooltip:AddLine(string.format(HRA.L["STRIP_AMBIENCE_X"], HRA.SoundNames(ambience)), 1, 1, 1, true)
     end
     if track and track ~= HRA.SILENCE then
         GameTooltip:AddLine(string.format(HRA.L["STRIP_TRACK_X_Y_Z"], pos, n, HRA.SoundName(track)), 1, 1, 1)
@@ -261,7 +261,7 @@ function HRA.RefreshStrip()
     tagText:SetText(room and strip.place:upper() or HRA.L["STRIP_TAG_HOUSE"])
     tag:SetWidth(tagText:GetUnboundedStringWidth() + 10)
 
-    ambLine:SetText(ambience and HRA.SoundName(ambience) or HRA.L["STRIP_NO_AMBIENCE"])
+    ambLine:SetText(ambience and HRA.SoundNames(ambience) or HRA.L["STRIP_NO_AMBIENCE"])
     Paint(flame, ambience and not muted, HRA.COLORS.tipGold)
     Paint(ambLine, ambience and not muted, HRA.COLORS.tipGold)
 

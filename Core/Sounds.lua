@@ -2,6 +2,8 @@ local _, HRA = ...
 
 -- A room plays up to this many tracks.
 HRA.MAX_TRACKS = 12
+-- and this many ambience sounds at once
+HRA.MAX_AMBIENCE = 3
 
 -- music/midnight/silent_4m, four minutes of the game's own silence. It holds
 -- the housing music quiet under our tracks, and a list of just this one is a
@@ -103,4 +105,12 @@ function HRA.SoundName(id)
     end
     local path = HRA.MusicPath(id) or HRA.AmbiencePath(id)
     return path and Tidy(path) or tostring(id)
+end
+
+function HRA.SoundNames(ids)
+    local names = {}
+    for i, id in ipairs(ids) do
+        names[i] = HRA.SoundName(id)
+    end
+    return table.concat(names, ", ")
 end

@@ -17,8 +17,10 @@ local OVERLAP = 0.6
 -- the ticker runs every half second, so the next track comes in this early.
 local END_EARLY = 1
 
--- A slot is one sound at a time on one channel.
-local ambience = { channel = "Ambience" }
+-- A slot is one sound at a time on one channel. A room's ambience sounds all
+-- play together, each in a slot of its own, keyed by file.
+local layers = {}
+local ambience -- the files of those in the owner's order, nil for none
 local preview = {}
 
 local track = {}
@@ -85,11 +87,17 @@ local function Loop(slot)
     end
 end
 
+local function EachLayer(func)
+    for _, slot in pairs(layers) do
+        func(slot)
+    end
+end
+
 local channelWatch = CreateFrame("Frame")
 
 -- only listening while there's something to put back
 local function Watch()
-    if musicOurs or ambience.file then
+    if musicOurs or ambience then
         channelWatch:RegisterEvent("CVAR_UPDATE")
     else
         channelWatch:UnregisterEvent("CVAR_UPDATE")
@@ -226,17 +234,33 @@ function HRA.ToggleMusic()
     PlayTrack()
 end
 
--- The room's sounds after the mutes: an ambience and a list of tracks, file ids
--- or your own file names, nil for none. Called on every room change and edit.
-function HRA.SetSounds(ambienceID, trackIDs)
-    if ambienceID ~= ambience.file then
-        Halt(ambience)
-        ambience.file = ambienceID
-        if ambienceID and not paused then
-            Start(ambience)
-            WarnIfMuted("Ambience")
+-- A sound the new room has too plays on without a break.
+local function SetAmbience(files)
+    local keep = {}
+    for _, file in ipairs(files or {}) do
+        keep[file] = true
+        if not layers[file] then
+            layers[file] = { file = file, channel = "Ambience" }
+            if not paused then
+                Start(layers[file])
+                WarnIfMuted("Ambience")
+            end
         end
     end
+    for file, slot in pairs(layers) do
+        if not keep[file] then
+            Halt(slot)
+            layers[file] = nil
+        end
+    end
+    ambience = files
+end
+
+-- The room's sounds after the mutes: a list of ambience and a list of tracks,
+-- file ids or your own file names, nil for none. Called on every room change and
+-- edit.
+function HRA.SetSounds(ambienceIDs, trackIDs)
+    SetAmbience(ambienceIDs)
     SetPlaylist(trackIDs)
     Watch()
     HRA.RefreshStrip()
@@ -248,7 +272,7 @@ function HRA.TickSounds()
         Loop(preview)
         return
     end
-    Loop(ambience)
+    EachLayer(Loop)
     if track.started and GetTime() - track.started >= track.length - END_EARLY then
         HRA.SkipTrack(1)
     end
@@ -272,7 +296,7 @@ function HRA.Preview(id, kind)
     if id then
         if not paused then
             paused = true
-            Halt(ambience)
+            EachLayer(Halt)
             PlayTrack()
         end
         Start(preview)
@@ -282,9 +306,7 @@ function HRA.Preview(id, kind)
         return
     end
     paused = false
-    if ambience.file then
-        Start(ambience)
-    end
+    EachLayer(Start)
     PlayTrack()
 end
 
@@ -301,13 +323,13 @@ channelWatch:SetScript("OnEvent", function(_, _, cvar)
     if MUSIC_CVARS[cvar] and musicOurs then
         PlayTrack()
     end
-    if not paused and AMBIENCE_CVARS[cvar] and ambience.file then
-        Start(ambience)
+    if not paused and AMBIENCE_CVARS[cvar] then
+        EachLayer(Start)
     end
 end)
 
 -- What the strip shows, in the order it's returned.
 function HRA.NowPlaying()
     local ids = playlist.ids
-    return ambience.file, CurrentTrack(), playlist.pos, ids and #ids or 0, stopped
+    return ambience, CurrentTrack(), playlist.pos, ids and #ids or 0, stopped
 end

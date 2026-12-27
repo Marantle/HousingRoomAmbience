@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+- A room can play up to 3 ambience sounds at the same time, like a forest with rain
+  over it and a fireplace. The yard and the whole house can too, and it works with
+  your own files. Click a common sound to add it and click it again to take it off.
+- Rooms you've already set keep their sound, and you can add two more to it.
+- Visitors need this version to hear all of a room's ambience. An older version
+  plays the first sound on the list.
+
 ## 0.13.0
 - You can play your own mp3 and ogg files in your house. The sounds window has a
   Public and a Custom button over the ambience and over the music, for a room, the
