@@ -3,7 +3,7 @@
 ## Notes: Ambience and a music playlist for each room of your house, picked by you and heard by your group or guild when they visit.
 ## Category-enUS: Housing
 ## Category: Housing
-## Version: 0.14.0
+## Version: 0.14.1
 ## Author: Rothirr
 ## X-Curse-Project-ID: 1716892
 ## SavedVariables: HousingRoomAmbienceDB

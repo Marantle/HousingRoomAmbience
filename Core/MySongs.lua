@@ -111,13 +111,21 @@ end
 
 -- A file can be deleted and still be on the list. PlayMusic says yes to anything,
 -- but PlaySoundFile refuses a file that isn't there, so each song is tried once
--- and stopped before it's heard. A refusal can also be the game tabbed out, so
--- that one is asked again after a while.
+-- and stopped before it's heard. A refusal can also be the game tabbed out. Then
+-- it refuses the silent track too, and the song is asked again after a while.
 local ASK_AGAIN = 30
-local there, askAt = {}, {}
+local there, gone, askAt = {}, {}, {}
+
+local function Starts(id)
+    local willPlay, handle = PlaySoundFile(HRA.SoundFile(id), "Master")
+    if willPlay then
+        StopSound(handle)
+    end
+    return willPlay
+end
 
 function HRA.MySongPlays(file)
-    if not songs[file] then
+    if not songs[file] or gone[file] then
         return false
     end
     if there[file] or not GetCVarBool("Sound_EnableAllSound") then
@@ -126,11 +134,13 @@ function HRA.MySongPlays(file)
     if askAt[file] and GetTime() < askAt[file] then
         return false
     end
-    local willPlay, handle = PlaySoundFile(HRA.SoundFile(file), "Master")
-    if willPlay then
-        StopSound(handle)
+    if Starts(file) then
         there[file] = true
         return true
+    end
+    if Starts(HRA.SILENCE) then
+        gone[file] = true
+        return false
     end
     if not askAt[file] then
         -- nothing else asks while you stay in the room, and once is enough
@@ -138,6 +148,12 @@ function HRA.MySongPlays(file)
     end
     askAt[file] = GetTime() + ASK_AGAIN
     return false
+end
+
+-- Whether a sound is a song of yours that's gone, from the folder or the list. The
+-- first ask tries the file, so a long list only asks for the rows on screen.
+function HRA.MySongMissing(id)
+    return type(id) == "string" and not HRA.MySongPlays(id) and (gone[id] or not songs[id])
 end
 
 -- Your picks for a room, the yard or the house, nil for none.

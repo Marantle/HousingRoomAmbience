@@ -117,12 +117,30 @@ local function RenderRow(i, entry)
     end
 end
 
+-- A song that's gone turns red. To know that the game has to try the file, so only
+-- the rows on screen ask.
+local function MarkMissing()
+    if not mine then
+        return
+    end
+    local top = scroll:GetVerticalScroll()
+    local last = math.ceil((top + scroll:GetHeight()) / ROW_H)
+    for i = math.floor(top / ROW_H) + 1, math.min(last, #results) do
+        local id = results[i].id
+        if HRA.MySongMissing(id) then
+            rows.Get(i).text:SetText(HRA.SoundName(id))
+        end
+    end
+end
+scroll:HookScript("OnVerticalScroll", MarkMissing)
+
 function Render()
     for i, entry in ipairs(results) do
         RenderRow(i, entry)
     end
     rows.Finish(#results)
-    btnUse:SetEnabled(selected ~= nil and not btnUse.full)
+    MarkMissing()
+    btnUse:SetEnabled(selected ~= nil and not btnUse.full and not HRA.MySongMissing(selected))
 end
 
 -- Says whether the list is full now.
@@ -255,8 +273,8 @@ local function Search(text)
     helpPic:SetShown(showHelp)
     win:SetHeight(showHelp and HELP_H or WIN_H)
     scroll:SetShown(not showHelp)
+    Render() -- first, since the scroll below marks the rows it shows
     scroll:SetVerticalScroll(0)
-    Render()
 end
 
 btnHelp:SetScript("OnClick", function()

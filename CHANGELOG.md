@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.1
+- A song of yours whose file is gone shows in red and says it's missing, in the
+  sounds window and on the My songs list. The public sound plays when a room has
+  no other song of yours, like before.
+- The now playing strip is wider, so long song names fit. It only counts the
+  tracks when a room has more than one.
+
 ## 0.14.0
 - A room can play up to 3 ambience sounds at the same time, like a forest with rain
   over it and a fireplace. The yard and the whole house can too, and it works with

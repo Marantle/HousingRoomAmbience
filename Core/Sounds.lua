@@ -94,10 +94,11 @@ local function Tidy(path)
 end
 
 -- What a strip or a button calls a sound. A quick pick goes by its own name,
--- anything else by the tail of its path.
+-- anything else by the tail of its path. A song of yours that's gone is red.
 function HRA.SoundName(id)
     if type(id) == "string" then
-        return HRA.MySongName(id)
+        local name = HRA.MySongName(id)
+        return HRA.MySongMissing(id) and string.format(HRA.L["MY_MISSING_X"], name) or name
     elseif id == HRA.SILENCE then
         return HRA.L["SILENCE"]
     elseif quickKeys[id] then

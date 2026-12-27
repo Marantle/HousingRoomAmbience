@@ -4,7 +4,7 @@ local _, HRA = ...
 -- owner can reach the window. The meter is an animation the client runs, so
 -- nothing here ticks.
 
-local W, H = 330, 46
+local W, H = 440, 46
 local TEXT_X = 28 -- where the icons of the two lines start, past the meter
 local DIM = HRA.COLORS.dim
 local DIM_CODE = string.format("|cff%02x%02x%02x", DIM[1] * 255, DIM[2] * 255, DIM[3] * 255)
@@ -269,7 +269,8 @@ function HRA.RefreshStrip()
     -- No list at all leaves the housing music on.
     local music = track ~= nil and track ~= HRA.SILENCE
     if music then
-        subLine:SetText(string.format("%s  %s%d/%d|r", HRA.SoundName(track), DIM_CODE, pos, n))
+        local name = HRA.SoundName(track)
+        subLine:SetText(n > 1 and string.format("%s  %s%d/%d|r", name, DIM_CODE, pos, n) or name)
     else
         subLine:SetText(HRA.L[track and "SILENCE" or "WIN_NO_MUSIC"])
     end

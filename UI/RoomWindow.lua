@@ -136,6 +136,9 @@ local function SoundRows(parent, remove)
             local path = HRA.MusicPath(self.id) or HRA.AmbiencePath(self.id)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(path or HRA.SoundName(self.id), 1, 1, 1, 1, true)
+            if HRA.MySongMissing(self.id) then
+                GameTooltip:AddLine(HRA.L["MY_TT_MISSING"], nil, nil, nil, true)
+            end
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", GameTooltip_Hide)
