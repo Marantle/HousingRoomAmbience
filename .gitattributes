@@ -1,0 +1,2 @@
+# Unix line endings everywhere, or stylua fails in CI
+* text=auto eol=lf

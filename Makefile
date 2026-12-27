@@ -48,12 +48,17 @@ format:
 check:
 	@"$(SHELL)" -c "stylua --check $(SRC_DIRS)"
 
+# zip on Linux (CI), Compress-Archive on Windows
 package: clean
 	@echo "Packaging $(ADDON) v$(VERSION)..."
 	@mkdir -p dist/$(ADDON)
 	@cp --parents $(SRC_FILES) dist/$(ADDON)/
 	@cp -r $(TOOLS_DIR) dist/$(ADDON)/
-	@pwsh -NoProfile -Command "Compress-Archive -Path 'dist/$(ADDON)' -DestinationPath '$(ADDON)-$(VERSION).zip'"
+	@if command -v zip >/dev/null 2>&1; then \
+	  (cd dist && zip -qr "../$(ADDON)-$(VERSION).zip" "$(ADDON)"); \
+	else \
+	  pwsh -NoProfile -Command "Compress-Archive -Path 'dist/$(ADDON)' -DestinationPath '$(ADDON)-$(VERSION).zip'"; \
+	fi
 	@rm -rf dist
 	@echo "Built $(ADDON)-$(VERSION).zip"
 
